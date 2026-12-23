@@ -1,3 +1,4 @@
+import {dispatchLedger} from "./email/dispatch-ledger.mjs";
 // Only an internal service binding may reach this namespace. Neither Google tokens nor PII are stored.
 const TTL=3600_000, CAP=2048;
 const validJti=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{43}$/.test(id);
@@ -11,6 +12,7 @@ export class AdminSessions {
   }
   async fetch(request){
     const path=new URL(request.url).pathname;
+    if(path.startsWith("/beta-mail/"))return dispatchLedger(request,this.storage);
     if(request.method!=='POST'||!['/issue','/valid','/revoke'].includes(path))return new Response(null,{status:404});
     try{
       const raw=await request.text();if(raw.length>512)return new Response(null,{status:400});

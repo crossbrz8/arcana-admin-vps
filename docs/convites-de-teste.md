@@ -4,7 +4,7 @@
 
 1. Digite o e-mail individual, clique em **Preparar convite**, confira o endereço e confirme em **Gerar convite**.
 2. A janela para o primeiro acesso é de 72 horas. O servidor do jogo controla resgate único e expiração. Após o resgate, a sessão de teste dura até 8 horas, limitada pelo vencimento. Quem recebe usa o e-mail convidado para a conta de teste; não há afirmação de verificação da caixa postal.
-3. O painel não envia e-mails nem verifica entregas. O rascunho pode ser revisto, copiado em HTML ou baixado como `.eml`. **Abrir rascunho no Gmail** passa somente o destinatário e o assunto ao Gmail (nunca o link de acesso via URL) depois do clique explícito. Cole o e-mail formatado ou use o `.eml`. Confira o destinatário antes de pressionar Enviar.
+3. O painel pode enviar e-mails pelo Resend mediante configuração e confirmação explícita. Não verifica entregas. Consulte [configuração do envio](./resend-playtest.md). O rascunho pode ser revisto, copiado em HTML ou baixado como `.eml`. **Abrir rascunho no Gmail** passa somente o destinatário e o assunto ao Gmail (nunca o link de acesso via URL) depois do clique explícito. Cole o e-mail formatado ou use o `.eml`. Confira o destinatário antes de pressionar Enviar.
 4. O rascunho e o link só aparecem na emissão, na memória da página. Antes de sair, transfira o rascunho para seu aplicativo de e-mail. Se o perdeu, revogue e gere outro. **Aceito** indica o resgate pelo jogo, não entrega ou abertura do e-mail. O histórico lista os últimos 200 registros. Revogar também encerra o acesso concedido pelo convite.
 5. O botão Ver modelo do e-mail usa dados fictícios e não cria convites. A prévia do rascunho é inerte, sem link acionável.
 
