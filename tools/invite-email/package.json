@@ -1,0 +1,16 @@
+{
+  "name": "arcana-invite-email-build",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "tsx generate.jsx",
+    "check": "tsx generate.jsx --check",
+    "preview": "tsx generate.jsx --preview"
+  },
+  "devDependencies": {
+    "react-email": "6.11.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tsx": "4.23.16"
+  }
+}
