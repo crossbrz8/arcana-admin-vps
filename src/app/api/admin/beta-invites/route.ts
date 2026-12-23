@@ -56,7 +56,7 @@ async function run(req:Request,method:"GET"|"POST"){
    if(config.testRecipient&&config.testRecipient!==invite.email)return problem("O modo de teste do provedor só envia para o endereço configurado.",403);
    const draft=buildTesterInviteEmail({recipient:invite.email,inviteUrl:cmd.link,expiresAt:invite.expiresAt,locale:"pt-BR"});
    const message=mailBody(config,invite.email,draft);
-   const claim=await mail.ask("claim",{id:invite.id,digest:await mailDigest(message)});
+   const claim=await mail.ask("claim",{id:invite.id,digest:await mailDigest(config.key,message)});
    if(claim.code==="accepted")return json({mail:{state:"provider-accepted",acceptedAt:claim.acceptedAt}});
    if(claim.code==="wait"||claim.code==="limit")return problem("Aguarde pelo menos um minuto ou o limite diário antes de tentar novamente.",429);
    if(claim.code==="retry-expired")return problem("Prazo seguro de repetição encerrado. Não envie novamente este convite; confira o histórico do provedor.",409);
@@ -81,7 +81,7 @@ async function run(req:Request,method:"GET"|"POST"){
   const draft=buildTesterInviteEmail({recipient:invite.email,inviteUrl:link,expiresAt:invite.expiresAt,locale:"pt-BR"});
   // Failure to prepare transactional sending must not destroy the otherwise usable manual draft.
   let sendLink:string|undefined;
-  if(mail&&config&&(!config.testRecipient||config.testRecipient===email)){try{const prepared=await mail.ask("register",{id:invite.id,digest:await mailDigest(mailBody(config,email,draft)),expires:Date.parse(invite.expiresAt)});if(prepared.ok===true)sendLink=link;}catch{/* Manual draft only. */}}
+  if(mail&&config&&(!config.testRecipient||config.testRecipient===email)){try{const prepared=await mail.ask("register",{id:invite.id,digest:await mailDigest(config.key,mailBody(config,email,draft)),expires:Date.parse(invite.expiresAt)});if(prepared.ok===true)sendLink=link;}catch{/* Manual draft only. */}}
   return json({invite,draft,...(sendLink?{sendLink}:{})},201);
  }catch{return attempted?ambiguous():offline();}
 }

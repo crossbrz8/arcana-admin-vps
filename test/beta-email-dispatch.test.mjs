@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {DatabaseSync} from "node:sqlite";
 import {randomUUID} from "node:crypto";
+import {mailDigest} from "../src/lib/email/mail-digest.mjs";
 import {dispatchLedger} from "../src/lib/email/dispatch-ledger.mjs";
 const minute=60000,day=86400000,digest="a".repeat(64);
 function setup(){
@@ -38,6 +39,26 @@ test("uncertainty: retries only after minute and within provider idempotency win
   assert.deepEqual(await request("finish",{id,lease:first.lease,state:"provider-accepted"}),{status:409});
   now+=23*3600000;assert.equal((await request("claim",{id,digest})).code,"retry-expired");
   now+=3*day;assert.equal((await request("claim",{id,digest})).code,"invalid");
+ }finally{Date.now=real;db.close();}
+});
+test("changed provider credentials cannot retry an uncertain invite",async()=>{
+ const {db,request}=setup(),id=randomUUID(),real=Date.now;let now=real();Date.now=()=>now;
+ try{
+  const originalKey="re_"+randomUUID(),otherKey="re_"+randomUUID();
+  const body={from:"Arcana <staging@example.test>",to:["tester@example.test"],subject:"Preview",html:"<p>Fixture</p>",text:"Fixture"};
+  const originalDigest=await mailDigest(originalKey,body),rotatedDigest=await mailDigest(otherKey,body),expires=now+day;
+  assert.notEqual(originalDigest,rotatedDigest);assert.equal(originalDigest,await mailDigest(originalKey,body));
+  assert.equal((await request("register",{id,digest:originalDigest,expires})).ok,true);
+  const first=await request("claim",{id,digest:originalDigest});assert.equal(first.code,"send");
+  assert.equal((await request("finish",{id,lease:first.lease,state:"uncertain"})).state,"uncertain");
+  now+=minute+5;
+  // Changing account/key is not authorized even when the sender and entire message are identical.
+  assert.equal((await request("claim",{id,digest:rotatedDigest})).code,"invalid");
+  assert.equal((await request("register",{id,digest:rotatedDigest,expires})).ok,false);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM beta_mail_attempts").get().n,1);
+  assert.deepEqual((await request("status",{ids:[id]})).statuses[id],{state:"uncertain"});
+  const serialized=JSON.stringify(db.prepare("SELECT * FROM beta_mail").get());assert.ok(!serialized.includes(originalKey)&&!serialized.includes(otherKey)&&!serialized.includes(body.to[0]));
+  assert.equal((await request("claim",{id,digest:originalDigest})).code,"send");
  }finally{Date.now=real;db.close();}
 });
 test("five attempts/minute and ninety rolling daily maximum, no arbitrary state",async()=>{

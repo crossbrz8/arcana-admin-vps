@@ -2,6 +2,7 @@ import "server-only";
 import {recipientAddress} from "./tester-invite";
 import {setting,sessionNamespace} from "@/lib/runtime";
 import type {InviteDraft} from "@/lib/beta-invite-types";
+export {mailDigest} from "./mail-digest.mjs";
 
 export type MailState="not-requested"|"pending"|"uncertain"|"rejected"|"provider-accepted"|"unavailable";
 export type MailStatus={state:MailState;acceptedAt?:string};
@@ -12,16 +13,18 @@ export function resendConfig():Config|null {
   const allowed=setting("RESEND_TEST_RECIPIENT"),testRecipient=allowed?recipientAddress(allowed).toLowerCase():undefined;
   // Resend test sender is restricted to an explicit configured mailbox.
   if(!/^re_[A-Za-z0-9_-]{10,200}$/.test(key))return null;
-  if(/(?:^|\.)resend\.dev$/i.test(from.split("@")[1])&&(from!=="onboarding@resend.dev"||!testRecipient))return null;
+  const sandbox=from==="onboarding@resend.dev";
+  if(/(?:^|\.)resend\.dev$/i.test(from.split("@")[1])&&(!sandbox||!testRecipient))return null;
+  // A verified sending domain is not enough: a rewritten link could expose a private pass.
+  // This is an explicit operator assertion, not an independent audit of Resend account settings.
+  if(!sandbox&&setting("RESEND_TRACKING_DISABLED")!=="true")return null;
   return {key,from:"Arcana <"+from+">",testRecipient};
  }catch{return null;}
 }
 export function mailBody(config:Config,email:string,draft:InviteDraft){
  return {from:config.from,to:[recipientAddress(email)],subject:draft.subject,html:draft.html,text:draft.text};
 }
-export async function mailDigest(payload:ReturnType<typeof mailBody>){
- return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(payload))))).map(v=>v.toString(16).padStart(2,"0")).join("");
-}
+
 type Namespace={idFromName:(name:string)=>unknown;get:(id:unknown)=>{fetch:(r:Request)=>Promise<Response>}};
 export function mailRegistry(){
  try{
