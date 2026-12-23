@@ -31,7 +31,7 @@ const sans="Arial, Helvetica, sans-serif";
 const title="Georgia, 'Times New Roman', serif";
 const label={fontFamily:sans, fontSize:"11px",lineHeight:"16px",fontWeight:700,letterSpacing:"1.4px",margin:0};
 const detail={fontFamily:sans,fontSize:"14px",lineHeight:"21px",color:c.muted,margin:"0 0 14px"};
-const css=`@media only screen and (max-width: 600px){.letter-shell{padding:12px 5px!important}.letter-padding{padding-left:20px!important;padding-right:20px!important}.display-title{font-size:34px!important;line-height:40px!important}.utility-label{font-size:10px!important;letter-spacing:.8px!important}}`;
+const css=`@media only screen and (max-width: 600px){.letter-shell>tbody>tr>td{padding:12px 8px!important}.letter-padding>tbody>tr>td{padding-left:20px!important;padding-right:20px!important}.wordmark{font-size:21px!important;letter-spacing:3px!important}.display-title{font-size:34px!important;line-height:40px!important}.utility-label{font-size:10px!important;letter-spacing:.8px!important}} @media only screen and (max-width: 340px){.letter-padding>tbody>tr>td{padding-left:14px!important;padding-right:14px!important}.display-title{font-size:31px!important;line-height:36px!important}.primary-action{padding-left:14px!important;padding-right:14px!important}}`;
 export default function Invitation({locale,recipient,expires,link}){
   const t=copy[locale];
   return <Html lang={locale} dir="ltr"><Head><meta name="color-scheme" content="light" /><style>{css}</style></Head><Preview>{t.preview}</Preview>
@@ -39,7 +39,7 @@ export default function Invitation({locale,recipient,expires,link}){
     <Section className="letter-shell" style={{width:"100%",padding:"28px 10px"}}>
       <Container style={{width:"100%",maxWidth:"560px",margin:"0 auto",backgroundColor:c.card,border:"1px solid "+c.line}}>
         <Section className="letter-padding" style={{backgroundColor:c.navy,padding:"20px 34px 26px"}}>
-          <Row><Column style={{verticalAlign:"middle"}}><Text style={{fontFamily:title,color:"#fff6e3",fontSize:"25px",letterSpacing:"4px",lineHeight:"30px",margin:0}}>ARCANA</Text></Column>
+          <Row><Column style={{verticalAlign:"middle"}}><Text className="wordmark" style={{fontFamily:title,color:"#fff6e3",fontSize:"25px",letterSpacing:"4px",lineHeight:"30px",margin:0}}>ARCANA</Text></Column>
           <Column align="right" style={{verticalAlign:"middle"}}><Text className="utility-label" style={{...label,color:c.gold}}>{t.kind}</Text></Column></Row>
           <Hr style={{border:"none",borderTop:"1px solid #526070",margin:"16px 0 19px"}}/>
           <Text style={{...label,color:c.gold}}>{t.crest}</Text>
@@ -48,7 +48,7 @@ export default function Invitation({locale,recipient,expires,link}){
           <Text style={{...label,color:c.brass}}>{t.eyebrow}</Text>
           <Heading as="h1" className="display-title" style={{fontFamily:title,fontWeight:400,fontSize:"40px",lineHeight:"46px",letterSpacing:"-0.8px",margin:"10px 0 16px",color:c.ink}}>{t.headline}</Heading>
           <Text style={{fontSize:"16px",lineHeight:"24px",margin:"0 0 20px",color:c.ink}}>{t.lead}</Text>
-          <Button href={link} style={{fontFamily:sans,backgroundColor:c.navy,border:"1px solid #30485d",borderRadius:"4px",padding:"14px 21px",fontWeight:700,fontSize:"15px",lineHeight:"20px",color:"#fffaf0",textDecoration:"none"}}>{t.cta}</Button>
+          <Button className="primary-action" href={link} style={{fontFamily:sans,backgroundColor:c.navy,border:"1px solid #30485d",borderRadius:"4px",padding:"14px 21px",fontWeight:700,fontSize:"15px",lineHeight:"20px",color:"#fffaf0",textDecoration:"none"}}>{t.cta}</Button>
           <Section style={{backgroundColor:"#f3efe5",borderLeft:"3px solid #a6844e",marginTop:"24px",padding:"12px 15px"}}>
             <Text style={{fontSize:"13px",lineHeight:"20px",margin:0,color:c.ink,overflowWrap:"anywhere",wordBreak:"break-word"}}><strong>{t.recipient}:</strong> {recipient}<br/><strong>{t.expires}:</strong> {expires}</Text>
           </Section>
