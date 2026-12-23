@@ -68,7 +68,7 @@ test('Google OIDC fixture: PKCE, state, nonce, verified allowlisted identity, si
  const object=new AdminSessions({storage}),registry=sessionRegistry({idFromName:x=>x,get:()=>({fetch:r=>object.fetch(r)})});
  assert.equal(googleConfig(k=>k==='ADMIN_SESSION_SECRET'?undefined:get(k)),null);
  assert.equal(googleConfig(k=>k==='ADMIN_GOOGLE_EMAILS'?'another@qa.invalid':get(k)),null);
- const login=await googleAuthRoute(new Request(origin+'/login'),cfg,registry);assert.equal(login.status,200);assert.ok((await login.text()).includes('Entrar com Google'));
+ const login=await googleAuthRoute(new Request(origin+'/login'),cfg,registry);assert.equal(login.status,200);assert.ok((await login.text()).includes('Entrar com Google'));assert.ok(login.headers.get('Content-Security-Policy').includes("form-action 'self' https://accounts.google.com;"));
  const foreign=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:'https://untrusted.invalid'}}),cfg,registry);
  assert.equal(foreign.status,403);
  const start=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:origin}}),cfg,registry);
