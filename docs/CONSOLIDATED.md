@@ -1,0 +1,11 @@
+# Arcana — entrega de LiveOps consolidada (17:11, 23/12/2026)
+
+- Backend local: `feature/admin-rbac` no worktree irmão `arcana-role-work`. Une main, 2005791 e as correções validadas de multiplayer, desempenho, admin, telemetria, denúncias e RBAC.
+- Dashboard local: `arcana-admin` (de993f8 + smoke consolidado).
+- Homologação local: http://127.0.0.1:8791 (jogo) e http://localhost:3216/admin (painel). A conta de teste de administração é criada pelo Better Auth isolado; clique **Entrar na homologação**. Não use credenciais reais de jogador no ambiente local.
+- Teste ponta a ponta `smoke-consolidated.cjs`: versão antiga recebe 426, duas contas no jogo novo, alteração RUNAR com ledger e preservação de ARCANA, concessão de item permitido, reporte, mute/unmute, indicadores reais de sessões e persistência no relogin; passou. 430 testes Node da versão conjunta passaram. O teste da UI usa Playwright instalado no checkout irmão `arcana`.
+- Dados e comandos de administração exigem sessão validada no Next e role no Worker; analista só vê agregados, suporte somente leitura sem telemetria/auditoria, moderador não concede moeda ou item. Roles explícitas no `ADMIN_ROLE_MAP_JSON` (email verificado no painel e no Worker). A configuração de homologação usa `admin@arcana.test` como owner.
+- A moeda antiga só aparece, separadamente, enquanto existir save ainda não migrado. RUNAR é ajustada no servidor usando ledger, dentro de transação SQLite e auditoria; ARCANA premium é somente leitura, sem cobrança real nesta versão. Item grant segue regras de mochila/armazenamento e restringe ao catálogo de consumíveis e materiais não vinculados/quest.
+- Logs e histórico têm retenção/limites; não registrar chat bruto ou dados de autenticação. DAU/WAU/MAU e coortes D1/D7 baseadas em sessões observadas após início da coleta, não reconstrução retroativa. Alertas locais e métricas de simulação não medem a CPU/RAM reais do provedor.
+- Consultar `docs/PRODUCTION_ROLLOUT.md` no backend antes de produção. Não executar deploy, publicação do painel, recuperação PITR ou criação de credenciais de produção até autorização e homologação remota controlada.
+- Não modificar a worktree original `arcana` que ficou em merge interrompido. Não copiar `.env.local`, `.dev.vars` ou `.wrangler` para Git.

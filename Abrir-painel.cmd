@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 powershell -NoProfile -Command "if (Get-NetTCPConnection -State Listen -LocalPort 8791 -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
 if errorlevel 1 (
-  echo Inicie primeiro o backend local em arcana-admin-integration com wrangler.admin-staging.jsonc.
+  echo Inicie primeiro o backend local em arcana-role-work com wrangler.admin-staging.jsonc.
   pause
   exit /b 1
 )
