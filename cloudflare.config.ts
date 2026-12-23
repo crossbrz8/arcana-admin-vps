@@ -16,7 +16,7 @@ export default defineConfig({
    ADMIN_SESSIONS:bindings.durableObject({worker:"arcana-admin",exportName:"AdminSessions"}),
    OAUTH_IP_LIMIT:bindings.rateLimit({namespace:"64321",simple:{limit:10,period:60}}),
    OAUTH_TOTAL_LIMIT:bindings.rateLimit({namespace:"64322",simple:{limit:60,period:60}}),
-   ...(!noLocalBinding?{ARCANA_GAME:bindings.worker({worker:"project-arcana-admin-qa",dev:{remote:false}})}:{})
+   ...(!noLocalBinding?{ARCANA_BETA:bindings.worker({worker:"project-arcana-test",dev:{remote:false}}),ARCANA_GAME:bindings.worker({worker:"project-arcana-admin-qa",dev:{remote:false}})}:{})
   },
  }),
 });

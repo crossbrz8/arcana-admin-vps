@@ -9,10 +9,11 @@ assert.equal(built.assets.runWorkerFirst,true);
 assert.equal(built.exports.AdminSessions.storage,'sqlite');
 assert.equal(built.env.ADMIN_SESSIONS.exportName,'AdminSessions');
 assert.equal(built.env.ARCANA_GAME.worker,'project-arcana-admin-qa');
+assert.equal(built.env.ARCANA_BETA.worker,'project-arcana-test');
 const config={name:built.name,main:'bundle/index.js',compatibility_date:built.compatibilityDate,compatibility_flags:['nodejs_compat'],
  workers_dev:false,preview_urls:false,no_bundle:true,find_additional_modules:true,rules:[{type:'ESModule',globs:['**/*.js'],fallthrough:true}],
  assets:{directory:'assets',binding:'ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'},
- services:[{binding:'ARCANA_GAME',service:built.env.ARCANA_GAME.worker}],
+ services:[{binding:'ARCANA_GAME',service:built.env.ARCANA_GAME.worker},{binding:'ARCANA_BETA',service:built.env.ARCANA_BETA.worker}],
  durable_objects:{bindings:[{name:'ADMIN_SESSIONS',class_name:'AdminSessions'}]},
  migrations:[{tag:'admin-sessions-v1',new_sqlite_classes:['AdminSessions']}],
  ratelimits:['OAUTH_IP_LIMIT','OAUTH_TOTAL_LIMIT'].map(name=>({name,namespace_id:built.env[name].namespace,simple:built.env[name].simple}))};

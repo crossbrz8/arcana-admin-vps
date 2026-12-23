@@ -1,0 +1,57 @@
+"use client";
+import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
+import {Check,ChevronDown,Clock3,Copy,Download,Eye,Inbox,MailPlus,ShieldCheck,X} from "lucide-react";
+import {Button} from "@/components/ui/button";
+import {Input} from "@/components/ui/input";
+import {Card,CardContent} from "@/components/ui/card";
+import {Badge} from "@/components/ui/badge";
+import type {BetaInvite,InviteStatus,PreparedInvite} from "@/lib/beta-invite-types";
+const api="/api/admin/beta-invites";
+// Previews are inert; opening or scrolling the preview must never redeem an invite.
+function previewDoc(html:string){return html.replace(/\s+href=(["'])[^"']*\1/gi,' aria-disabled="true"').replace(/<head(?:\s[^>]*)?>/i,'$&<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; img-src data:; form-action \'none\'; base-uri \'none\'">');}
+const labels:Record<InviteStatus,string>={pending:"Pendente",accepted:"Aceito",expired:"Expirado",revoked:"Revogado"};
+const when=(v:string)=>new Intl.DateTimeFormat("pt-BR",{dateStyle:"short",timeStyle:"short"}).format(new Date(v));
+async function request<T>(url:string,payload?:object):Promise<T>{
+ const res=await fetch(url,{cache:"no-store",redirect:"error",credentials:"same-origin",...(payload?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)}:{})});
+ const data=await res.json();if(!res.ok)throw new Error(typeof data.error==="string"?data.error:"Não foi possível concluir.");return data as T;
+}
+const reason=(e:unknown)=>e instanceof Error?e.message:"Não foi possível concluir.";
+export function TesterInvites({revision}:{revision:number}){
+ const [rows,setRows]=useState<BetaInvite[]|null>(null),[loadError,setLoadError]=useState(""),[busy,setBusy]=useState(false);
+ const [email,setEmail]=useState(""),[review,setReview]=useState(""),[fresh,setFresh]=useState<PreparedInvite|null>(null),[revoke,setRevoke]=useState<BetaInvite|null>(null);
+ const [filter,setFilter]=useState<string>("all"),[notice,setNotice]=useState(""),[error,setError]=useState(""),[sample,setSample]=useState<string|null>(null),[preview,setPreview]=useState(false);
+ const [version,bump]=useState(0);const lock=useRef(false),creation=useRef<HTMLDivElement>(null);
+ useEffect(()=>{let active=true;const update=()=>{if(document.hidden)return;void request<{invites:BetaInvite[]}>(api).then(data=>{if(active){setRows(data.invites);setLoadError("");setFresh(f=>f&&data.invites.some(r=>r.id===f.invite.id&&r.status!=="pending")?null:f);}}).catch(()=>{if(active)setLoadError("Não foi possível atualizar os convites. Use Atualizar para tentar novamente.");});};update();const timer=setInterval(update,30000);document.addEventListener("visibilitychange",update);return()=>{active=false;clearInterval(timer);document.removeEventListener("visibilitychange",update);};},[revision,version]);
+ useEffect(()=>{if(!fresh)return;creation.current?.focus();const timer=setTimeout(()=>setFresh(null),Math.max(0,new Date(fresh.invite.expiresAt).getTime()-Date.now()));return()=>clearTimeout(timer);},[fresh]);
+ const exclusive=useCallback(async(action:()=>Promise<void>)=>{if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");try{await action();}catch(e){setError(reason(e));}finally{lock.current=false;setBusy(false);}},[]);
+ const prepare=(e:FormEvent)=>{e.preventDefault();setReview(email.trim().toLowerCase());setError("");setNotice("");};
+ const create=()=>exclusive(async()=>{const result=await request<PreparedInvite>(api,{action:"create",email:review});setFresh(result);setPreview(false);setReview("");setEmail("");setNotice("Convite criado. O e-mail ainda não foi enviado.");bump(x=>x+1);});
+ const disable=()=>exclusive(async()=>{if(!revoke)return;await request(api,{action:"revoke",id:revoke.id});if(fresh?.invite.id===revoke.id)setFresh(null);setRevoke(null);setNotice("Acesso de teste revogado.");bump(x=>x+1);});
+ const copy=()=>exclusive(async()=>{if(!fresh)return;try{if(!navigator.clipboard?.write||!window.ClipboardItem)throw Error();await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([fresh.draft.html],{type:"text/html"}),"text/plain":new Blob([fresh.draft.text],{type:"text/plain"})})]);setNotice("E-mail formatado copiado. Cole no seu aplicativo e revise antes de enviar.");}catch{try{await navigator.clipboard.writeText(fresh.draft.text);setNotice("Texto simples copiado. A versão formatada está no arquivo .eml.");}catch{throw Error("Seu navegador bloqueou a cópia. Baixe o arquivo .eml.");}}});
+ const download=()=>{if(!fresh)return;const url=URL.createObjectURL(new Blob([fresh.draft.eml],{type:"message/rfc822"}));const a=document.createElement("a");a.href=url;a.download="convite-arcana.eml";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice("Rascunho baixado. Abra no seu aplicativo de e-mail para revisar e enviar.");};
+ function compose(){if(!fresh)return;const url=new URL("https://mail.google.com/mail/");url.search=new URLSearchParams({view:"cm",fs:"1",to:fresh.invite.email,su:fresh.draft.subject}).toString();window.open(url.href,"_blank","noopener,noreferrer");}
+ const showSample=()=>exclusive(async()=>{if(sample){setSample(null);return;}const {html}=await request<{html:string}>(api+"?modelo=1");setSample(html);});
+ const shown=rows?.filter(row=>filter==="all"||row.status===filter);
+ return <section className="invites" aria-label="Gerenciar convites de teste">
+ <Card className="panel invite-composer"><CardContent><div className="invite-eyebrow"><MailPlus size={16}/> PLAYTEST <span> / </span> AURELION</div>
+ <div className="invite-head"><div><h2>Convidar para teste</h2><p>Prepare um acesso individual. Só o mundo de teste é liberado.</p></div><Badge variant="outline" className="invite-realm"><ShieldCheck size={13}/> Homologação</Badge></div>
+ <form onSubmit={prepare}><label htmlFor="tester-address">E-mail do jogador</label><div className="invite-input-row"><Input id="tester-address" type="email" autoComplete="off" required maxLength={254} value={email} onChange={e=>{setEmail(e.target.value);setReview("");}} placeholder="jogador@exemplo.com" disabled={busy}/><Button className="invite-primary" type="submit" disabled={busy||!!review}><MailPlus/> Preparar convite</Button></div></form>
+ <p className="invite-help"><Clock3 size={14}/> Uso único · Até 72 horas para entrar</p><p className="invite-footnote">A sessão de teste dura até 8 horas e não ultrapassa o prazo do convite. O jogador usa o e-mail convidado na conta isolada de teste.</p>
+ {review&&<div className="invite-review" aria-label="Confirmar destinatário"><strong>Gerar um convite para {review}?</strong><p>Nenhum e-mail será enviado pelo painel. Na próxima etapa, revise o rascunho e escolha como enviar.{fresh?" O novo rascunho substituirá o que está aberto.":""}</p><div className="invite-actions"><Button type="button" className="invite-primary" disabled={busy} onClick={create}>Gerar convite</Button><Button variant="ghost" disabled={busy} onClick={()=>setReview("")}>Cancelar</Button></div></div>}
+ <button className="invite-model" type="button" aria-expanded={!!sample} disabled={busy} onClick={showSample}><Eye size={15}/> {sample?"Ocultar modelo":"Ver modelo do e-mail"} <ChevronDown size={14}/></button>
+ {sample&&<iframe sandbox="" referrerPolicy="no-referrer" title="Modelo do convite sem acesso real" srcDoc={previewDoc(sample)}/>}
+ </CardContent></Card>
+ <div aria-live="polite" role="status">{notice&&<p className="invite-notice"><Check size={16}/>{notice}</p>}</div>
+ {error&&<p role="alert" className="invite-error">{error}</p>}
+ {fresh&&<div className="invite-draft" ref={creation} tabIndex={-1}><div className="invite-head"><div><div className="invite-eyebrow">RASCUNHO · NÃO ENVIADO</div><h2>Seu convite está pronto</h2></div><Button variant="ghost" size="icon" aria-label="Fechar rascunho" onClick={()=>{setFresh(null);setNotice("Rascunho fechado. O histórico não exibe links de acesso.");}}><X/></Button></div>
+ <dl><dt>Para</dt><dd>{fresh.invite.email}</dd><dt>Assunto</dt><dd>{fresh.draft.subject}</dd><dt>Expira</dt><dd>{when(fresh.invite.expiresAt)}</dd></dl>
+ <p>Copie ou baixe o rascunho antes de sair. O link não pode ser recuperado pelo histórico.</p>
+ <div className="invite-actions"><Button type="button" className="invite-primary" onClick={copy} disabled={busy}><Copy/> Copiar e-mail formatado</Button><Button variant="outline" type="button" onClick={download}><Download/> Baixar .eml</Button><Button variant="outline" type="button" onClick={compose}>Abrir rascunho no Gmail</Button></div>
+ <p className="invite-footnote">Por segurança, o Gmail abre apenas com destinatário e assunto. Copie o e-mail formatado e cole no corpo da mensagem. Só é enviado quando você clicar em Enviar no seu aplicativo.</p><button type="button" className="invite-model" aria-expanded={preview} onClick={()=>setPreview(!preview)}><Eye size={15}/> {preview?"Ocultar prévia":"Ver prévia do rascunho"}</button>
+ {preview&&<iframe sandbox="" referrerPolicy="no-referrer" title="Prévia do e-mail para o jogador" srcDoc={previewDoc(fresh.draft.html)}/>}</div>}
+ <Card className="panel invite-history"><CardContent><div className="invite-head"><div><h2>Histórico de convites</h2><p>Até 200 convites recentes. Aceito significa que o link foi usado, não que o e-mail foi entregue.</p></div><label className="invite-select">Estado<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Todos</option>{Object.entries(labels).map(([key,val])=><option key={key} value={key}>{val}</option>)}</select></label></div>
+ {loadError&&<p role="alert" className="invite-error">{loadError}{rows?" Os dados abaixo são da última consulta.":""}</p>}
+ {rows===null?!loadError&&<p role="status">Carregando convites…</p>:!shown?.length?<div className="invite-empty"><Inbox size={23}/><b>{rows.length?"Nenhum convite com esse estado":"Nenhum convite por enquanto"}</b><span>{rows.length?"Escolha outro filtro.":"Prepare o primeiro convite usando o e-mail do jogador."}</span></div>:<div role="list" aria-label="Convites recentes">{shown.map(row=><div role="listitem" key={row.id} className="invite-entry"><div><strong>{row.email}</strong><small>Criado em {when(row.createdAt)}</small></div><div><Badge variant="outline" className={"invite-status "+row.status}>{labels[row.status]}</Badge><small>{row.revokedAt?"Revogado em "+when(row.revokedAt):row.acceptedAt?"Aceito em "+when(row.acceptedAt):"Expiração: "+when(row.expiresAt)}</small></div>{(row.status==="pending"||row.status==="accepted")&&<Button variant="ghost" disabled={busy} onClick={()=>{setRevoke(row);setNotice("");setError("");}} aria-label={"Revogar convite de "+row.email}>Revogar</Button>}</div>)}</div>}
+ {revoke&&<div className="invite-review" role="group" aria-label="Confirmar revogação"><strong>Revogar o acesso de {revoke.email}?</strong><p>Isso invalida o convite e encerra o acesso concedido por ele ao servidor de teste.</p><div className="invite-actions"><Button type="button" variant="destructive" disabled={busy} onClick={disable}>Confirmar revogação</Button><Button variant="ghost" disabled={busy} onClick={()=>setRevoke(null)}>Cancelar</Button></div></div>}
+ </CardContent></Card></section>;
+}

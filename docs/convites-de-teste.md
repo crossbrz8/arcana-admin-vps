@@ -1,0 +1,13 @@
+# Convites de teste · Arcana Control
+
+**Caminho:** Central ao vivo → Convites de teste. Somente a função `owner` autenticada pode visualizar a área, listar os destinatários, gerar ou revogar um convite. A hospedagem privada e as demais funções do painel não mudam.
+
+1. Digite o e-mail individual, clique em **Preparar convite**, confira o endereço e confirme em **Gerar convite**.
+2. A janela para o primeiro acesso é de 72 horas. O servidor do jogo controla resgate único e expiração. Após o resgate, a sessão de teste dura até 8 horas, limitada pelo vencimento. Quem recebe usa o e-mail convidado para a conta de teste; não há afirmação de verificação da caixa postal.
+3. O painel não envia e-mails nem verifica entregas. O rascunho pode ser revisto, copiado em HTML ou baixado como `.eml`. **Abrir rascunho no Gmail** passa somente o destinatário e o assunto ao Gmail (nunca o link de acesso via URL) depois do clique explícito. Cole o e-mail formatado ou use o `.eml`. Confira o destinatário antes de pressionar Enviar.
+4. O rascunho e o link só aparecem na emissão, na memória da página. Antes de sair, transfira o rascunho para seu aplicativo de e-mail. Se o perdeu, revogue e gere outro. **Aceito** indica o resgate pelo jogo, não entrega ou abertura do e-mail. O histórico lista os últimos 200 registros. Revogar também encerra o acesso concedido pelo convite.
+5. O botão Ver modelo do e-mail usa dados fictícios e não cria convites. A prévia do rascunho é inerte, sem link acionável.
+
+**Configuração:** depois de implantar e testar a versão compatível do servidor de teste, conecte o binding `ARCANA_BETA` diretamente a `project-arcana-test`, distinto de `ARCANA_GAME` (backend administrativo QA). Configure o mesmo segredo dedicado `STAGING_BETA_ADMIN_TOKEN` nos dois Workers e a allowlist de e-mails de responsáveis no servidor do jogo. Não reutilize o segredo do jogo, do painel, de CI ou a chave de emissão. O painel não aceita uma URL upstream externa e não usa uma alternativa de produção. Não coloque o segredo em `NEXT_PUBLIC_*`, Git ou arquivos públicos.
+
+**Segurança:** a rota privada consulta a sessão e a função no servidor em cada operação e valida Origin, JSON e tamanho das mutações. Campos de identidade/papel enviados pelo navegador não são aceitos. A criação só aceita link HTTPS para o host literal do jogo de teste e formato de fragmento esperado. A listagem não devolve links, mensagens preparadas, atores internos ou tokens. Não há cache, telemetria de destinatários, embeds externos em prévias ou cópia do elenco para produção.
