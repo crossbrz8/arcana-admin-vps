@@ -15,6 +15,7 @@ import {BackupReadiness} from "./backup-readiness";
 import {ServerHealth} from "./server-health";import {PlayerSearch} from "./player-search";import {CatalogPanel,Reconciliation,AnnouncementPlanner} from "./studio-ops";
 import {Insights} from "./operations-insights";import {ReportDesk} from "./report-desk";import {AccessCard} from "./access-card";import {can,roleNames,type Role} from "@/lib/roles";
 import { AuditLog } from "@/components/audit-log";
+import {PlayerDirectory} from "@/components/player-directory";
 import {WorldPresence} from "@/components/world-presence";
 import { LiveOps } from "@/components/live-ops";
 import { PlayerDetail, AnnouncementForm } from "@/components/control-forms";
@@ -76,7 +77,7 @@ export function Dashboard({initial,name,role=null,accessLogout=false,googleLogou
  {connected&&<div className="preview-notice"><ShieldCheck size={17}/><span><b>{staging?"QA administrativo isolado.":"Backend administrativo."}</b> {staging?"Os dados, sessões e ações administrativas desta instância não são os do servidor de teste jogável nem do oficial.":"Comandos autenticados e auditados."} Atualização a cada 6 segundos.</span></div>}
  {data.mode==="unconnected"&&<div className="preview-notice"><Database size={17}/><span><b>API não conectada.</b> Nenhum dado de jogador será exibido até a integração segura.</span></div>}
  {page==="overview"&&<>{!demo&&can(role,"analytics")&&<WorldPresence revision={revision}/>}<div className="metrics-grid"><Metric label={demo?"Jogadores online (exemplo)":"Online · backend administrativo"} value={n(data.online)} detail={data.capacity!==null?"/ "+data.capacity:undefined} icon={Users} caption={data.online===null?"Aguardando API":"Capacidade da sala atual"}/><Metric label="Contas registradas" value={n(data.accounts)} icon={BookOpen} caption={demo?"Exemplo · total de contas":"Total do backend"}/>{(data.currencies??[{id:"zeny",label:"Saldo legado",total:data.zeny}]).map(c=><Metric key={c.id} label={c.label} value={n(c.total)} icon={Coins} caption={demo?"Exemplo de saldo":c.id==="arcana"?"Cosméticos premium":c.id==="runar"?"Moeda de jogo":"Saldo agregado (legado)"}/>)}<Metric label="Resposta HTTP" value={data.latency===null?"—":String(data.latency)} detail="ms" icon={Activity} caption={data.health==="online"?"Backend respondendo · não é ping":"Sem resposta confirmada"}/></div><div className="overview-panels"><Chart data={data}/>{(demo||can(role,"ops"))&&<Recent data={data}/>}</div>{(demo||can(role,"players"))&&<PlayerTable data={data} full={false} onSelect={setPlayer}/>}</>}
- {page==="players"&&(demo?<PlayerTable data={data} full onSelect={setPlayer}/>:<PlayerSearch connected={connected} revision={revision} onSelect={setPlayer}/>)}
+ {page==="players"&&(demo?<PlayerTable data={data} full onSelect={setPlayer}/>:role==="owner"||role==="moderator"?<PlayerDirectory revision={revision} qa={<PlayerSearch connected={connected} revision={revision} onSelect={setPlayer}/>}/>:<><div className="preview-notice">QA administrativo isolado.</div><PlayerSearch connected={connected} revision={revision} onSelect={setPlayer}/></>)}
  {page==="catalog"&&<CatalogPanel connected={connected} revision={revision}/>}
  {page==="reconcile"&&<Reconciliation connected={connected} revision={revision}/>}
  {page==="invites"&&role==="owner"&&!demo&&<TesterInvites revision={revision}/>}
