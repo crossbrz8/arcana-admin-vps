@@ -63,7 +63,7 @@ function redirect(url,cookies=[]){
 }
 function loginPage(){
  const h=safeHeaders();h.set('Content-Type','text/html; charset=utf-8');h.set('Referrer-Policy','same-origin');
- h.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+ h.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'none'");
  return new Response('<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arcana Control</title><style>html{color:#eee5d8;background:#101215;font:16px system-ui}body{min-height:100vh;margin:0;display:grid;place-items:center}main{max-width:360px;border:1px solid #34312c;border-radius:16px;background:#181a1e;padding:36px;box-shadow:0 16px 60px #0006;margin:16px}small{letter-spacing:.16em;color:#c9ae79}p{color:#aaa8a2;line-height:1.55}button{width:100%;border:1px solid #d5bb85;background:#d5bb85;color:#171615;border-radius:8px;padding:12px;font:600 15px system-ui;cursor:pointer}</style><main><small>ARCANA / CONTROL</small><h1>Portal privado</h1><p>Acesso exclusivo à equipe autorizada. Não use sua conta de jogador.</p><form action="/auth/google/start" method="post"><button>Entrar com Google</button></form></main></html>',{status:200,headers:h});
 }
 /**
