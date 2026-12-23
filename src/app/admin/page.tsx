@@ -6,5 +6,5 @@ export const dynamic="force-dynamic";
 export default async function AdminPage(){
  const admin=await getAdmin();
  if(!admin) redirect("/login");
- return <Dashboard initial={await getDashboard()} name={admin.name}/>;
+ return <Dashboard initial={await getDashboard(false,0,admin)} name={admin.name} role={admin.role}/>;
 }
