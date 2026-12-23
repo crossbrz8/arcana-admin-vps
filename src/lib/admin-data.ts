@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import {stageEnabled} from "./auth";
+
 import type {Role} from "./roles";
-import {adminFetch} from "./admin-api";
+import {adminFetch,adminBackendConfigured,healthFetch} from "./admin-api";
 
 export type Player = { id: string; balances?:Record<string,number>; capabilities?:{adjustRunar?:boolean;grantItem?:boolean}; economySchema?:string; accountKey?:string; suspended?:boolean; name: string; spirit: string; level: number; status: "online" | "offline"; region: string; zeny: number; outfit: string; seals: number };
 export type Log = { time: string; message: string; type: "info" | "success" | "warning"; actor?:string; action?:string; target?:string };
@@ -13,10 +13,10 @@ export type DashboardData = {
 };
 const caps=z.object({adjustRunar:z.boolean().optional(),grantItem:z.boolean().optional()}).optional();
 const schema = z.object({capabilities:caps,accounts:z.number().int().nonnegative(),online:z.number().int().nonnegative(),capacity:z.number().int().positive(),zeny:z.number().nonnegative(),players:z.array(z.object({id:z.string(),capabilities:caps,balances:z.record(z.string(),z.number()).optional(),economySchema:z.string().optional(),accountKey:z.string().optional(),suspended:z.boolean().optional(),name:z.string(),spirit:z.string(),level:z.number().int(),status:z.enum(["online","offline"]),region:z.string(),zeny:z.number(),outfit:z.string(),seals:z.number().int()})),logs:z.array(z.object({time:z.string(),message:z.string(),type:z.enum(["info","success","warning"]),actor:z.string().optional(),action:z.string().optional(),target:z.string().optional()})).default([]),series:z.array(z.object({time:z.string(),players:z.number()})).default([]),currencies:z.array(z.object({id:z.string(),label:z.string(),total:z.number()})).optional(),economySchema:z.string().optional(),environment:z.enum(["staging","production"]).optional(),catalog:z.array(z.string()).default([]),offset:z.number().default(0),hasMore:z.boolean().default(false)});
-const gameUrl = "https://project-arcana-online.crossbrz8.workers.dev";
+
 export async function getHealth(): Promise<{health:DashboardData["health"];latency:number|null}> {
  const time = performance.now();
- try { const res=await fetch((stageEnabled()?new URL(process.env.ARCANA_ADMIN_API_URL!).origin:gameUrl)+"/health",{cache:"no-store",signal:AbortSignal.timeout(5000)}); return {health:res.ok?"online":"offline",latency:Math.round(performance.now()-time)}; }
+ try { const res=await healthFetch(); return {health:res.ok?"online":"offline",latency:Math.round(performance.now()-time)}; }
  catch { return {health:"unknown",latency:null}; }
 }
 const demoPlayers: Player[] = [
@@ -34,8 +34,8 @@ export async function getDashboard(preview=false,offset=0,admin?:{email:string;r
  {time:"Há 8 min",message:"Selo raro obtido em combate.",type:"info"},
  {time:"Há 24 min",message:"Instância da Câmara criada.",type:"info"},
  {time:"Há 42 min",message:"Limite de sessão atingido (exemplo).",type:"warning"}],series:[3,5,4,8,7,13,11,15,12,17,16,17].map((players,i)=>({time:String(i*2).padStart(2,"0")+":00",players}))};
- const url=process.env.ARCANA_ADMIN_API_URL, token=process.env.ARCANA_ADMIN_TOKEN;
- if(!url || !token || !admin) return blank;
+
+ if(!adminBackendConfigured() || !admin) return blank;
  try {
   const res=await adminFetch("/internal/admin/overview?offset="+offset,{headers:{"X-Admin-Actor":admin.email}});
   if(!res.ok) throw Error("API unavailable");

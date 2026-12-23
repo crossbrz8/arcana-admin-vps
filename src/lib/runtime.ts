@@ -1,0 +1,5 @@
+// Native Next.js runtime. The Cloudflare vinext build substitutes runtime.cloudflare.ts.
+export const isCloudflare = false as boolean;
+export type GameBinding={fetch(request:Request):Promise<Response>};
+export function setting(key:string):string|undefined{return process.env[key];}
+export function gameBinding():GameBinding|undefined{return undefined;}

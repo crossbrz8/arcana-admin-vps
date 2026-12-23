@@ -52,3 +52,6 @@ preview-mobile.png
 staging-audit.png
 ops-sessions.png
 ops-logs.png
+/dist/
+.vinext/
+.cloudflare/

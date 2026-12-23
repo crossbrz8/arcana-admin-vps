@@ -1,0 +1,18 @@
+import {bindings,defineConfig,defineWorker} from "cf/config";
+// Default is private. Local-build-only switch removes the service binding, never enables mock data or login.
+const noLocalBinding=process.env.ARCANA_VINEXT_LOCAL_TEST==="1";
+export default defineConfig({
+ worker:defineWorker({
+  name:"arcana-admin",
+  entrypoint:"./src/worker-entry.ts",
+  compatibilityDate:"2026-12-23",
+  workersDev:false,
+  previewUrls:false,
+  // Access policy must be configured on the custom hostname before it is attached.
+  assets:{htmlHandling:"none",notFoundHandling:"none",runWorkerFirst:true},
+  env:{
+   ASSETS:bindings.assets(),
+   ...(!noLocalBinding?{ARCANA_GAME:bindings.worker({worker:"project-arcana-admin-qa",dev:{remote:false}})}:{})
+  },
+ }),
+});
