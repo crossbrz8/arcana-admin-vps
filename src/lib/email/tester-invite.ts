@@ -9,7 +9,7 @@ const crlf = (s: string) => s.replace(/\r\n?|\n/g, "\r\n");
 const encode = (s: string) => btoa(Array.from(new TextEncoder().encode(s), n => String.fromCharCode(n)).join(""));
 const body64 = (s: string) => encode(crlf(s)).match(/.{1,76}/g)?.join("\r\n") ?? "";
 const htmlEscape = (s: string) => s.replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[ch]!);
-function recipientAddress(s: string) {
+export function recipientAddress(s: string) {
   // Bare mailbox only: never accept display names, lists, newlines or injected headers.
   if (typeof s !== "string" || /[\x00-\x1F\x7F]/.test(s)) throw new Error("Invalid invitation recipient");
   const a = s.trim();
