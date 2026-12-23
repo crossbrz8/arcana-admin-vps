@@ -5,5 +5,6 @@ export function setting(key:string):string|undefined{return process.env[key];}
 export function gameBinding():GameBinding|undefined{return undefined;}
 export function directoryBinding(_environment:string):GameBinding|undefined{return undefined;}
 export function presenceBinding(_environment:"staging"|"production"):GameBinding|undefined{return undefined;}
+export function stageControlBinding():GameBinding|undefined{return undefined;}
 export function betaBinding():GameBinding|undefined{return undefined;}
 export function sessionNamespace():unknown{return undefined;}

@@ -1,0 +1,7 @@
+/* Native dialog keeps focus in the selected stage profile and exposes a close target at every width. */
+.stage-player-dialog{position:fixed;inset:0 0 0 auto;margin:0;width:min(650px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;padding:24px;color:#e8e9ee;border:0;border-left:1px solid #363b48;overflow:auto}
+.stage-player-dialog::backdrop{background:rgba(4,5,7,.72)}
+.stage-player-dialog .drawer-top{position:sticky;top:-24px;padding:12px 0;background:#141821;z-index:2;margin-bottom:14px}
+.stage-player-dialog .command-form{margin:15px 0}
+.stage-player-dialog .player-name,.stage-player-dialog dd{overflow-wrap:anywhere}
+@media(max-width:680px){.stage-player-dialog{width:100vw;padding:15px;border-left:0}.stage-player-dialog .drawer-top{top:-15px}}
