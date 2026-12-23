@@ -15,7 +15,7 @@ export function googleConfig(get) {
  try {
   const origin=secureOrigin(get('ADMIN_PUBLIC_ORIGIN')),id=get('ADMIN_GOOGLE_CLIENT_ID'),clientSecret=get('ADMIN_GOOGLE_CLIENT_SECRET'),secret=get('ADMIN_SESSION_SECRET');
   const roleMap=JSON.parse(get('ADMIN_ROLE_MAP_JSON')||'{}'),pins=JSON.parse(get('ADMIN_GOOGLE_SUB_MAP_JSON')||'{}');
-  if(!origin||typeof id!=='string'||!id.endsWith('.apps.googleusercontent.com')||typeof clientSecret!=='string'||clientSecret.length<8||typeof secret!=='string'||encoder.encode(secret).length<32
+  if(!origin||typeof id!=='string'||!id.endsWith('.apps.googleusercontent.com')||typeof clientSecret!=='string'||clientSecret.length<8||typeof secret!=='string'||encoder.encode(secret).length<32||secret===get("ARCANA_ADMIN_TOKEN")
      || !roleMap||Array.isArray(roleMap)||typeof roleMap!=='object'||!pins||Array.isArray(pins)||typeof pins!=='object')return null;
   const emails=[...new Set((get('ADMIN_GOOGLE_EMAILS')||'').split(',').map(normalize))].filter(e=>validEmail(e)&&Object.hasOwn(roleMap,e)&&roles.includes(roleMap[e]));
   if(!emails.length)return null;
@@ -36,19 +36,19 @@ async function verified(config,audience,value,required){
  if(!value)return null;
  try{return (await jwtVerify(value,tokenKey(config),{issuer:config.origin,audience,algorithms:['HS256'],requiredClaims:['exp','iat',...required]})).payload}catch{return null}
 }
-export async function googleSession(headers,config){
- if(!config)return null;
- const p=await verified(config,'arcana-admin-session',cookieRead(headers,SESSION),['sub','email']);
+export async function googleSession(headers,config,registry){
+ if(!config||!registry)return null;
+ const p=await verified(config,'arcana-admin-session',cookieRead(headers,SESSION),['sub','email','jti']);
  if(!p)return null;
  const email=normalize(p.email);
- return permitted(config,email,p.sub)?{email,sub:p.sub}:null;
+ try{return permitted(config,email,p.sub)&&typeof p.jti==="string"&&await registry.valid(p.jti,p.sub)?{email,sub:p.sub}:null;}catch{return null;}
 }
 export async function verifyGoogleId(token,config,nonce,keys=GOOGLE_KEYS){
  if(typeof token!=='string'||token.length>16000)return null;
  try{
-  const {payload:p}=await jwtVerify(token,keys,{issuer:['https://accounts.google.com','accounts.google.com'],audience:config.id,algorithms:['RS256'],requiredClaims:['exp','iat','sub','email','email_verified','nonce']});
+  const {payload:p}=await jwtVerify(token,keys,{issuer:['https://accounts.google.com','accounts.google.com'],audience:config.id,algorithms:['RS256'],maxTokenAge:'10m',requiredClaims:['exp','iat','sub','email','email_verified','nonce']});
   const email=normalize(p.email);
-  if(p.email_verified!==true || p.nonce!==nonce || (p.azp!==undefined&&p.azp!==config.id) || !permitted(config,email,p.sub))return null;
+  if(p.email_verified!==true || p.nonce!==nonce || (p.azp!==undefined&&p.azp!==config.id) || (Array.isArray(p.aud)&&p.aud.length!==1&&p.azp!==config.id) || !permitted(config,email,p.sub))return null;
   return {email,sub:p.sub};
  }catch{return null}
 }
@@ -62,7 +62,7 @@ function redirect(url,cookies=[]){
  return new Response(null,{status:303,headers:h});
 }
 function loginPage(){
- const h=safeHeaders();h.set('Content-Type','text/html; charset=utf-8');
+ const h=safeHeaders();h.set('Content-Type','text/html; charset=utf-8');h.set('Referrer-Policy','same-origin');
  h.set('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
  return new Response('<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Arcana Control</title><style>html{color:#eee5d8;background:#101215;font:16px system-ui}body{min-height:100vh;margin:0;display:grid;place-items:center}main{max-width:360px;border:1px solid #34312c;border-radius:16px;background:#181a1e;padding:36px;box-shadow:0 16px 60px #0006;margin:16px}small{letter-spacing:.16em;color:#c9ae79}p{color:#aaa8a2;line-height:1.55}button{width:100%;border:1px solid #d5bb85;background:#d5bb85;color:#171615;border-radius:8px;padding:12px;font:600 15px system-ui;cursor:pointer}</style><main><small>ARCANA / CONTROL</small><h1>Portal privado</h1><p>Acesso exclusivo à equipe autorizada. Não use sua conta de jogador.</p><form action="/auth/google/start" method="post"><button>Entrar com Google</button></form></main></html>',{status:200,headers:h});
 }
@@ -70,11 +70,12 @@ function loginPage(){
  * Handles only the Google login/logout boundary. Callback uses fixed token endpoint; dependency injection is fixture-only.
  * All other paths are protected separately by googleSession + live role map.
  */
-export async function googleAuthRoute(request,config,{fetcher=fetch,keys=GOOGLE_KEYS}={}){
+export async function googleAuthRoute(request,config,registry,{fetcher=fetch,keys=GOOGLE_KEYS}={}){
+ if(!registry)return response(503,{error:"private_access_not_configured"});
  const url=new URL(request.url),path=url.pathname;
  if(url.origin!==config.origin)return response(403,{error:'forbidden_origin'});
  if(path==='/login' && request.method==='GET'){
-   return await googleSession(request.headers,config)?redirect('/admin'):loginPage();
+   return await googleSession(request.headers,config,registry)?redirect('/admin'):loginPage();
  }
  if(path==='/auth/google/start'){
   if(request.method!=='POST'||request.headers.get('Origin')!==config.origin)return response(403,{error:'forbidden_origin'});
@@ -99,13 +100,26 @@ export async function googleAuthRoute(request,config,{fetcher=fetch,keys=GOOGLE_
    if(!exchange.ok)return deny();
    const raw=await exchange.text();if(raw.length>64000)return deny();
    const identity=await verifyGoogleId(JSON.parse(raw).id_token,config,p.nonce,keys);if(!identity)return deny();
-   const signed=await sign(config,'arcana-admin-session',identity,SESSION_SECONDS);
+   const jti=random();
+   if(!await registry.issue(jti,Date.now()+SESSION_SECONDS*1000,identity.sub))return deny();
+   const signed=await sign(config,'arcana-admin-session',{...identity,jti},SESSION_SECONDS);
    return redirect('/admin',[clear,cookie(SESSION,signed,SESSION_SECONDS)]);
   }catch{return deny()}
  }
  if(path==='/auth/google/logout'){
   if(request.method!=='POST'||request.headers.get('Origin')!==config.origin)return response(403,{error:'forbidden_origin'});
+  const p=await verified(config,'arcana-admin-session',cookieRead(request.headers,SESSION),['sub','email','jti']);
+  try{if(p&&typeof p.jti==='string'&&!await registry.revoke(p.jti,p.sub))return response(503,{error:'logout_unavailable'});}
+  catch{return response(503,{error:'logout_unavailable'});}
   return response(200,{ok:true},[cookie(SESSION,'',0),cookie(STATE,'',0)]);
  }
  return null;
+}
+export async function loginRateStatus(request,ipLimit,totalLimit){
+ if(typeof ipLimit?.limit!=='function'||typeof totalLimit?.limit!=='function')return 503;
+ try{
+  const ip=(request.headers.get('CF-Connecting-IP')||'unknown').slice(0,64);
+  const [a,b]=await Promise.all([ipLimit.limit({key:'oauth-ip:'+ip}),totalLimit.limit({key:'oauth-global'})]);
+  return a?.success===true&&b?.success===true?200:429;
+ }catch{return 503}
 }

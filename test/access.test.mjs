@@ -52,6 +52,8 @@ test('same-origin JSON write and private upstream constraints are fail-closed',a
 });
 
 import {googleConfig,googleAuthRoute,googleSession,verifyGoogleId} from '../src/lib/google-admin.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {AdminSessions,sessionRegistry} from '../src/lib/admin-sessions.mjs';
 
 test('Google OIDC fixture: PKCE, state, nonce, verified allowlisted identity, signed cookie and logout',async()=>{
  const email='fixture-admin@gmail.com',sub='synthetic-sub';
@@ -59,12 +61,17 @@ test('Google OIDC fixture: PKCE, state, nonce, verified allowlisted identity, si
   ADMIN_GOOGLE_CLIENT_SECRET:'fixture-oauth-secret',ADMIN_SESSION_SECRET:'synthetic-session-test-secret-'.repeat(2),
   ADMIN_GOOGLE_EMAILS:email,ADMIN_ROLE_MAP_JSON:JSON.stringify({[email]:'owner'}),ADMIN_GOOGLE_SUB_MAP_JSON:JSON.stringify({[email]:sub})};
  const get=k=>values[k],cfg=googleConfig(get); assert.ok(cfg);
+ const db=new DatabaseSync(":memory:");
+ const storage={sql:{exec:(q,...args)=>({toArray:()=>db.prepare(q).all(...args)})},transactionSync:fn=>{db.exec("BEGIN");try{const r=fn();db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}}};
+ // SQL operations with no result still need executing (DO sql.exec eagerly executes).
+ storage.sql.exec=(q,...args)=>{const st=db.prepare(q),rows=st.all(...args);return {toArray:()=>rows};};
+ const object=new AdminSessions({storage}),registry=sessionRegistry({idFromName:x=>x,get:()=>({fetch:r=>object.fetch(r)})});
  assert.equal(googleConfig(k=>k==='ADMIN_SESSION_SECRET'?undefined:get(k)),null);
  assert.equal(googleConfig(k=>k==='ADMIN_GOOGLE_EMAILS'?'another@qa.invalid':get(k)),null);
- const login=await googleAuthRoute(new Request(origin+'/login'),cfg);assert.equal(login.status,200);assert.ok((await login.text()).includes('Entrar com Google'));
- const foreign=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:'https://untrusted.invalid'}}),cfg);
+ const login=await googleAuthRoute(new Request(origin+'/login'),cfg,registry);assert.equal(login.status,200);assert.ok((await login.text()).includes('Entrar com Google'));
+ const foreign=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:'https://untrusted.invalid'}}),cfg,registry);
  assert.equal(foreign.status,403);
- const start=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:origin}}),cfg);
+ const start=await googleAuthRoute(new Request(origin+'/auth/google/start',{method:'POST',headers:{Origin:origin}}),cfg,registry);
  assert.equal(start.status,303);
  const stateCookie=start.headers.getSetCookie()[0];assert.match(stateCookie,/Secure; HttpOnly; SameSite=Lax/);
  const transient=stateCookie.split(';')[0],auth=new URL(start.headers.get('Location'));
@@ -84,18 +91,35 @@ test('Google OIDC fixture: PKCE, state, nonce, verified allowlisted identity, si
    return Response.json({id_token:await make()});
  };
  const cb=value=>new Request(origin+'/auth/google/callback?code=fictional-code&state='+encodeURIComponent(value),{headers:{Cookie:transient}});
- assert.equal((await googleAuthRoute(cb('wrong-state'),cfg,{fetcher,keys})).status,403);assert.equal(exchanges,0);
- const callback=await googleAuthRoute(cb(state),cfg,{fetcher,keys});assert.equal(callback.status,303);assert.equal(callback.headers.get('location'),'/admin');
+ assert.equal((await googleAuthRoute(cb('wrong-state'),cfg,registry,{fetcher,keys})).status,403);assert.equal(exchanges,0);
+ const callback=await googleAuthRoute(cb(state),cfg,registry,{fetcher,keys});assert.equal(callback.status,303);assert.equal(callback.headers.get('location'),'/admin');
  const cookies=callback.headers.getSetCookie();assert.ok(cookies.some(v=>v.startsWith('__Host-arcana_google_state=;')&&v.includes('Max-Age=0')));
  const session=cookies.find(v=>v.startsWith('__Host-arcana_admin_session='));assert.match(session,/Secure; HttpOnly; SameSite=Lax/);
  const sessionPair=session.split(';')[0],h=new Headers({Cookie:sessionPair});
- assert.deepEqual(await googleSession(h,cfg),{email,sub});assert.equal(await googleSession(new Headers({Cookie:sessionPair+'; '+sessionPair}),cfg),null);
- assert.equal(await googleSession(new Headers({Cookie:sessionPair.slice(0,-10)+'modified'}),cfg),null);
- assert.equal(await googleSession(h,{...cfg,emails:[]}),null,'revocation on every request');
+ assert.deepEqual(await googleSession(h,cfg,registry),{email,sub});assert.equal(await googleSession(new Headers({Cookie:sessionPair+'; '+sessionPair}),cfg,registry),null);
+ assert.equal(await googleSession(new Headers({Cookie:sessionPair.slice(0,-10)+'modified'}),cfg,registry),null);
+ assert.equal(await googleSession(h,{...cfg,emails:[]},registry),null,'revocation on every request');
  for(const opts of [{address:'other@gmail.com'},{verified:false},{overrideNonce:'wrong'}, {issuer:'https://untrusted.invalid'},{aud:'other.apps.googleusercontent.com'},{subject:'wrong'}])
    assert.equal(await verifyGoogleId(await make(opts),cfg,nonce,keys),null);
  assert.ok(await verifyGoogleId(await make(),cfg,nonce,keys));
- assert.equal((await googleAuthRoute(new Request(origin+'/auth/google/logout',{method:'POST',headers:{Origin:'https://untrusted.invalid'}}),cfg)).status,403);
- const out=await googleAuthRoute(new Request(origin+'/auth/google/logout',{method:'POST',headers:{Origin:origin,Cookie:sessionPair}}),cfg);
+ assert.equal((await googleAuthRoute(new Request(origin+'/auth/google/logout',{method:'POST',headers:{Origin:'https://untrusted.invalid'}}),cfg,registry)).status,403);
+ const out=await googleAuthRoute(new Request(origin+'/auth/google/logout',{method:'POST',headers:{Origin:origin,Cookie:sessionPair}}),cfg,registry);
  assert.equal(out.status,200);assert.ok(out.headers.getSetCookie().some(v=>v.startsWith('__Host-arcana_admin_session=;')&&v.includes('Max-Age=0')));
+ assert.equal(await googleSession(h,cfg,registry),null,'copied signed token denied immediately after logout');
+ assert.equal(db.prepare('SELECT COUNT(*) n FROM admin_sessions').get().n,0);
+ db.close();
+});
+
+import {loginRateStatus} from '../src/lib/google-admin.mjs';
+test('OAuth limiter is independently enforced and fails closed; account list is exact',async()=>{
+ const req=new Request(origin+'/auth/google/start',{method:'POST',headers:{'CF-Connecting-IP':'192.0.2.1'}});
+ const yes={limit:async()=>({success:true})},no={limit:async()=>({success:false})};
+ assert.equal(await loginRateStatus(req,yes,yes),200);assert.equal(await loginRateStatus(req,no,yes),429);
+ assert.equal(await loginRateStatus(req,yes,no),429);assert.equal(await loginRateStatus(req,undefined,yes),503);
+ assert.equal(await loginRateStatus(req,{limit:async()=>{throw Error('fixture')}},yes),503);
+ const env={ADMIN_PUBLIC_ORIGIN:origin,ADMIN_GOOGLE_CLIENT_ID:'fixture.apps.googleusercontent.com',ADMIN_GOOGLE_CLIENT_SECRET:'fixture-oauth',ADMIN_SESSION_SECRET:'12345678901234567890123456789012',
+ ADMIN_GOOGLE_EMAILS:'owner-fixture@gmail.com, partner-fixture@gmail.com',ADMIN_ROLE_MAP_JSON:'{"owner-fixture@gmail.com":"owner","partner-fixture@gmail.com":"support"}'};
+ assert.deepEqual(googleConfig(k=>env[k]).emails,['owner-fixture@gmail.com','partner-fixture@gmail.com']);
+ assert.equal(googleConfig(k=>k==='ARCANA_ADMIN_TOKEN'?env.ADMIN_SESSION_SECRET:env[k]),null);
+ env.ADMIN_GOOGLE_EMAILS='unknown@gmail.com';assert.equal(googleConfig(k=>env[k]),null);
 });

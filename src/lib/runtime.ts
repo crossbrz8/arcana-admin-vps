@@ -3,3 +3,4 @@ export const isCloudflare = false as boolean;
 export type GameBinding={fetch(request:Request):Promise<Response>};
 export function setting(key:string):string|undefined{return process.env[key];}
 export function gameBinding():GameBinding|undefined{return undefined;}
+export function sessionNamespace():unknown{return undefined;}
