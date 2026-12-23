@@ -1,0 +1,11 @@
+# Arcana Control 0.2
+Next.js + shadcn/ui + Better Auth. Control panel privately running on loopback. Backend integration: local branch feature/admin-control, isolated checkout arcana-admin-integration.
+## Homologação local (sem dados de produção)
+Abrir-painel.cmd abre http://localhost:3216/admin. A versão de teste do jogo é http://127.0.0.1:8791. O administrador de teste usa botão de homologação (somente desenvolvimento + URL local; não funciona em produção). Os dois serviços são independentes do jogo online. .env.local, .dev.vars e SQLite são arquivos privados, não commitar.
+## Dados e operações
+Contas, personagem ativo por conta, elenco de personagens, inventário/armazém, aparência, equipamentos, selos, nível, habilidades, atributos, missões, estado de suspensão, zeny total, jogadores online, regiões e histórico de ações ADM. A lista pagina a cada 100 personagens. O painel consulta o backend a cada 6 segundos. Comandos de item e zeny, anúncio global, desconexão, suspensão temporária e desbloqueio usam confirmação explícita, motivo obrigatório, limite de valores, trilha de auditoria e ID idempotente. O servidor aplica alterações ao save e estado online no próximo snapshot.
+## Produção
+Use cliente OAuth Google exclusivo, configure callback /api/auth/callback/google com domínio exato, Better Auth secret de 32+ caracteres, ADMIN_EMAILS (email verificado autorizado), banco admin-auth.sqlite separado e HTTPS para o endpoint do jogo. Rode node scripts/migrate.mjs com variáveis de produção. Não use ADMIN_STAGE, senha ou token de teste no servidor de produção. Não exponha o painel na internet sem uma revisão adicional. Configure somente ARCANA_ADMIN_API_URL (HTTPS) e ARCANA_ADMIN_TOKEN (segredo exclusivo do Worker) no servidor Next. Ver docs/ADMIN_CONTROL.md no checkout separado.
+A versão pública atual não foi alterada. O deploy precisa de OAuth real validado, revisão e backup/rollback.
+## Testes
+npm run build; npm run lint; smoke-staging.cjs (usa Playwright do checkout do jogo, gera e modifica exclusivamente contas fictícias). Teste integrado validou item, zeny, anúncio, reconexão, suspensão, proteção de origem e idempotência. Testes do backend: npm test. O diretório integration/ é o protótipo inicial de leitura; implementação atual está na branch feature/admin-control.
