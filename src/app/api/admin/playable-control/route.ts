@@ -12,10 +12,12 @@ const validCategories=z.enum(["harassment","cheating","spam","inappropriate_name
 const ref=z.string().min(58).max(2048).regex(/^[a-f0-9]+$/).refine(v=>v.length%2===0);
 const offset=z.coerce.number().int().min(0).max(1000000);
 const common={requestId:z.uuid(),reason:z.string().trim().min(6).max(200),ref};
+// The test server accepts anything a wallet can hold; the official one keeps its per-command ceiling.
+const WALLET_MAX=999999999,officialMax={adjust_runar:100000,adjust_arcana:1000} as const;
 const commands=z.discriminatedUnion("action",[
  z.strictObject({...common,action:z.literal("grant_item"),item:z.string().min(1).max(80),amount:z.number().int().min(1).max(100)}),
- z.strictObject({...common,action:z.literal("adjust_runar"),amount:z.number().int().min(-100000).max(100000).refine(v=>v!==0)}),
- z.strictObject({...common,action:z.literal("adjust_arcana"),amount:z.number().int().min(-1000).max(1000).refine(v=>v!==0)}),
+ z.strictObject({...common,action:z.literal("adjust_runar"),amount:z.number().int().min(-WALLET_MAX).max(WALLET_MAX).refine(v=>v!==0)}),
+ z.strictObject({...common,action:z.literal("adjust_arcana"),amount:z.number().int().min(-WALLET_MAX).max(WALLET_MAX).refine(v=>v!==0)}),
  z.strictObject({...common,action:z.literal("grant_seal"),item:id,amount:z.number().int().min(1).max(10)}),
  z.strictObject({...common,...gear,action:z.literal("socket_seal"),item:id,expectedSeals:z.array(id).max(32)}),
  z.strictObject({...common,...gear,action:z.literal("unsocket_seal"),item:id,expectedSeals:z.array(id).max(32)}),
@@ -33,7 +35,7 @@ const history=z.strictObject({ref,kind:z.enum(["actions","reports","sanctions","
 const detail=z.strictObject({ref});
 const audit=z.strictObject({offset});
 const offline=()=>reply({error:"Controle deste servidor indisponível. Nenhum ambiente alternativo é usado."},503);
-const messages:Record<string,string>={identity_migration_required:"Identidade administrativa precisa ser inicializada pelo responsável.",identity_key_changed:"Chave de identidade administrativa inválida; operação bloqueada.",identity_legacy_key_mismatch:"Chave histórica não corresponde; operação bloqueada.",permanent_ban_active:"Remova o banimento permanente explicitamente antes de aplicar suspensão temporária.",admin_rate_limited:"Limite administrativo por minuto atingido.",admin_daily_currency_limit:"Limite diário de RUNAR atingido.",request_conflict:"Operação com este ID já foi registrada com outros dados.",busy:"O save está sendo sincronizado. Aguarde e tente novamente.",save_failed:"Save não confirmado. Operação bloqueada.",character_dead:"Personagem morto. Operação de economia bloqueada.",wallet_unavailable:"Conta sem carteira compatível.",item_not_grantable:"Item não permitido.",insufficient_runar:"Saldo insuficiente.",invalid_ref:"Referência de jogador inválida."};
+const messages:Record<string,string>={identity_migration_required:"Identidade administrativa precisa ser inicializada pelo responsável.",identity_key_changed:"Chave de identidade administrativa inválida; operação bloqueada.",identity_legacy_key_mismatch:"Chave histórica não corresponde; operação bloqueada.",permanent_ban_active:"Remova o banimento permanente explicitamente antes de aplicar suspensão temporária.",admin_rate_limited:"Limite administrativo por minuto atingido.",admin_daily_currency_limit:"Limite diário de moeda atingido.",balance_limit:"O saldo do jogador precisa ficar entre 0 e 999.999.999.",request_conflict:"Operação com este ID já foi registrada com outros dados.",busy:"O save está sendo sincronizado. Aguarde e tente novamente.",save_failed:"Save não confirmado. Operação bloqueada.",character_dead:"Personagem morto. Operação de economia bloqueada.",wallet_unavailable:"Conta sem carteira compatível.",item_not_grantable:"Item não permitido.",insufficient_runar:"Saldo insuficiente.",invalid_ref:"Referência de jogador inválida."};
 async function execute(req:Request){
  const admin=await getAdmin(),method=req.method;
  if(!admin||!["owner","moderator"].includes(admin.role)||!can(admin.role,"players")||!["GET","POST"].includes(method))return reply({error:"Sem permissão."},403);
@@ -62,6 +64,7 @@ async function execute(req:Request){
   const ownerOnly=["ban_permanent","grant_item","adjust_runar","adjust_arcana","grant_seal","socket_seal","unsocket_seal","inscribe_rune","remove_rune"].includes(cmd.action);
   if(ownerOnly?admin.role!=="owner":!can(admin.role,"moderate"))return reply({error:"Sem permissão."},403);
   if(prod&&(req.headers.get("X-Arcana-Confirm-Environment")!=="production"||req.headers.get("X-Arcana-Confirm-Target")!==cmd.ref))return reply({error:"Confirme o jogador e o servidor oficial."},400);
+  if(prod&&(cmd.action==="adjust_runar"||cmd.action==="adjust_arcana")&&Math.abs(cmd.amount)>officialMax[cmd.action])return reply({error:"Valor acima do limite do servidor oficial."},400);
   path="/command";body=JSON.stringify(cmd);
  }else{
   const valid=op==="players"?["op","q","status","offset"]:op==="player"?["op","ref"]:op==="history"?["op","ref","kind","offset"]:op==="audit"?["op","offset"]:op==="capabilities"?["op"]:null;
