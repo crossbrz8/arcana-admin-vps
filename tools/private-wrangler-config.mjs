@@ -15,6 +15,8 @@ assert.equal(built.env.ARCANA_STAGE_CONTROL.worker,'project-arcana-test');
 assert.equal(built.env.ARCANA_STAGE_DIRECTORY.worker,'project-arcana-test');
 assert.equal(built.env.ARCANA_PROD_DIRECTORY,undefined,'No production player directory by default');
 assert.equal(built.env.ARCANA_PROD_PRESENCE,undefined,'Production presence needs separate approval; no binding by default');
+assert.equal(built.env.ARCANA_PROD_CONTROL,undefined,'Official control is never installed by the default build');
+assert.equal(built.env.PRODUCTION_CONTROL_ENABLED,undefined,'Official commands require a separate activation');
 const config={name:built.name,main:'bundle/index.js',compatibility_date:built.compatibilityDate,compatibility_flags:['nodejs_compat'],
  workers_dev:false,preview_urls:false,no_bundle:true,find_additional_modules:true,rules:[{type:'ESModule',globs:['**/*.js'],fallthrough:true}],
  assets:{directory:'assets',binding:'ASSETS',run_worker_first:true,html_handling:'none',not_found_handling:'none'},

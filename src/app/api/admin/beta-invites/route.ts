@@ -26,7 +26,7 @@ async function run(req:Request,method:"GET"|"POST"){
  if(method==="POST"&&!sameJsonOrigin(req,adminOrigin()))return problem("Origem não autorizada.",403);
  if(method==="GET"&&new URL(req.url).searchParams.get("modelo")==="1")return json({html:buildTesterInvitePreview("pt-BR").html});
  const binding=betaBinding(),token=setting("STAGING_BETA_ADMIN_TOKEN");
- if(!binding||!token||token.length<32)return offline();
+ if(!binding||!token||token.length<32||[setting("STAGING_CONTROL_TOKEN"),setting("PRODUCTION_CONTROL_TOKEN")].includes(token))return offline();
  const upstream=async (path:string,verb:"GET"|"POST",payload?:object)=>{
   const headers=new Headers({"Authorization":"Bearer "+token,"X-Arcana-Actor":a.email.toLowerCase(),"X-Arcana-Role":"owner","Accept":"application/json"});
   if(payload)headers.set("Content-Type","application/json");

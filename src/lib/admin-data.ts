@@ -4,7 +4,7 @@ import { z } from "zod";
 import type {Role} from "./roles";
 import {adminFetch,adminBackendConfigured,healthFetch} from "./admin-api";
 
-export type Player = { id: string; balances?:Record<string,number>; capabilities?:{adjustRunar?:boolean;grantItem?:boolean}; economySchema?:string; accountKey?:string; suspended?:boolean; name: string; spirit: string; level: number; status: "online" | "offline" | "reconnecting" | "connected"; region: string; zeny: number; outfit: string; seals: number };
+export type Player = { id: string; balances?:Record<string,number>; capabilities?:{adjustRunar?:boolean;grantItem?:boolean;adjustArcana?:boolean;manageSeals?:boolean;manageRunes?:boolean;manageReports?:boolean}; economySchema?:string; accountKey?:string; suspended?:boolean; name: string; spirit: string; level: number; status: "online" | "offline" | "reconnecting" | "connected"; region: string; zeny: number; outfit: string; seals: number };
 export type Log = { time: string; message: string; type: "info" | "success" | "warning"; actor?:string; action?:string; target?:string };
 export type DashboardData = {
  mode: "preview" | "live" | "unconnected"; health: "online" | "offline" | "unknown"; latency: number | null;

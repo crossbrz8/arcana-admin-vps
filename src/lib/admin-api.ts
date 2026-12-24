@@ -11,7 +11,7 @@ async function sendGame(path:string,init:RequestInit={},authenticated=false){
  const headers=new Headers();
  if(authenticated){
   const token=setting("ARCANA_ADMIN_TOKEN"), input=new Headers(init.headers), actor=input.get("X-Admin-Actor");
-  if(!token || token.length<32 || !actor)throw Error("API não configurada");
+  if(!token || token.length<32 || !actor || [setting("STAGING_CONTROL_TOKEN"),setting("PRODUCTION_CONTROL_TOKEN")].includes(token))throw Error("API não configurada");
   headers.set("Authorization","Bearer "+token);headers.set("X-Admin-Actor",actor);
   const contentType=input.get("Content-Type");if(contentType)headers.set("Content-Type",contentType);
  }
