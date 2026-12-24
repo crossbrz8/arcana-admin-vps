@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { createAuthClient } from "better-auth/react";
 import {
   Activity, Ban, Bell, BookOpen, ChevronRight, CircleHelp,
-  Cloud, Coins, Globe2, LayoutDashboard, LogOut, Menu, RefreshCw, Search,
+  Cloud, Coins, Globe2, LayoutDashboard, LogOut, MailPlus, Menu, RefreshCw, Search,
   ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, Users, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ const nav: { title: string; items: { id: string; name: string; icon: LucideIcon 
     items: [
       { id: "overview", name: "Central ao vivo", icon: LayoutDashboard },
       { id: "players", name: "Jogadores & Estúdio GM", icon: Users },
+      { id: "invites", name: "Convites de teste", icon: MailPlus },
       { id: "activity", name: "Atividade global", icon: Activity },
       { id: "moderation", name: "Banimentos & Denúncias", icon: Ban },
       { id: "accounts", name: "Contas & Recuperação", icon: Wrench },
@@ -53,7 +54,7 @@ const nav: { title: string; items: { id: string; name: string; icon: LucideIcon 
     title: "CONTEÚDO & MUNDO",
     items: [
       { id: "economy", name: "Economia & Catálogo", icon: Coins },
-      { id: "world", name: "Mundo, Avisos & Convites", icon: Globe2 },
+      { id: "world", name: "Mundo & Comunicados", icon: Globe2 },
     ],
   },
   {
@@ -66,6 +67,7 @@ const nav: { title: string; items: { id: string; name: string; icon: LucideIcon 
 ];
 
 function visible(page: string, role: Role | null, demo: boolean) {
+  if (page === "invites") return role === "owner" && !demo;
   if (demo) return true;
   if (["players", "activity", "accounts"].includes(page)) return can(role, "players");
   if (page === "moderation") return can(role, "reports") || can(role, "players");
@@ -112,9 +114,9 @@ function buildSmoothPath(points: [number, number][]) {
     const p2 = points[i + 1];
     const p3 = points[Math.min(points.length - 1, i + 2)];
     const cp1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const cp1y = Math.min(158, Math.max(10, p1[1] + (p2[1] - p0[1]) / 6));
+    const cp1y = Math.min(158, Math.max(0, p1[1] + (p2[1] - p0[1]) / 6));
     const cp2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const cp2y = Math.min(158, Math.max(10, p2[1] - (p3[1] - p1[1]) / 6));
+    const cp2y = Math.min(158, Math.max(0, p2[1] - (p3[1] - p1[1]) / 6));
     d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
   }
   return d;
@@ -144,19 +146,28 @@ function Chart({ data }: { data: DashboardData }) {
   const peak = pts.length ? Math.max(...pts.map(p => p.players)) : 0;
   const avg = pts.length ? Math.round(pts.reduce((sum, p) => sum + p.players, 0) / pts.length) : 0;
   const curve = useMemo<[number, number][]>(
-    () => pts.map((p, i) => [(i * 630) / Math.max(1, pts.length - 1), 158 - (p.players / max) * 136]),
+    () => pts.map((p, i) => [(i * 630) / Math.max(1, pts.length - 1), 158 - (p.players / max) * 158]),
     [pts, max]
   );
   const line = useMemo(() => buildSmoothPath(curve), [curve]);
   const selected = hover === null ? null : pts[hover];
   const activePoint = hover === null ? null : curve[hover];
 
-  // Exact index-aligned ticks so every X label sits directly below its plotted point
+  // Symmetric, collision-free index-aligned ticks with >= 22% horizontal clearance
   const tickIndices = useMemo(() => {
-    if (pts.length <= 1) return pts.map((_, i) => i);
-    const desired = 6;
-    const step = (pts.length - 1) / (desired - 1);
-    return Array.from(new Set(Array.from({ length: desired }, (_, k) => Math.round(k * step))));
+    const count = pts.length;
+    if (count <= 1) return count === 1 ? [0] : [];
+    const desired = Math.min(4, count);
+    const raw = Array.from(
+      new Set(Array.from({ length: desired }, (_, k) => Math.round((k * (count - 1)) / (desired - 1))))
+    );
+    const last = count - 1;
+    return raw.filter((idx, i) => {
+      if (i === 0 || idx === last) return true;
+      const prevPct = raw[i - 1] / last;
+      const pct = idx / last;
+      return pct - prevPct >= 0.22 && 1 - pct >= 0.22;
+    });
   }, [pts.length]);
 
   return (
@@ -452,11 +463,12 @@ export function Dashboard({
   const pageDescriptions: Record<string, string> = {
     overview: "Controle unificado do mundo, jogadores online, alertas de banimentos, contas perdidas e Cloudflare.",
     players: "Busque qualquer jogador e abra o Estúdio GM para dar itens, montarias, visuais, moedas, nível, classe e ver tudo que ele fez.",
+    invites: "Convide jogadores para o servidor de teste (Homologação), envie por e-mail ou copie o convite e revogue acessos.",
     activity: "Feed em tempo real de tudo que os jogadores e administradores fazem no servidor.",
     moderation: "Quem foi banido, suspenso ou silenciado, histórico de sanções e fila de denúncias.",
     accounts: "Quem perdeu a conta, saves corrompidos, divergências de carteira, falhas de login e restauração de backups.",
     economy: "Fluxo global de RUNAR e ARCANA, reconciliação de ledger e catálogo completo do jogo.",
-    world: "Regiões ativas, comunicados globais/agendados e convites de teste (staging).",
+    world: "Regiões ativas e comunicados globais/agendados.",
     cloudflare: "Telemetria oficial via API da Cloudflare (Workers, Durable Objects, CPU, Erros, WAF) + saúde da simulação do jogo.",
     security: "Controle de acesso administrativo, papéis, sessões e status das integrações.",
   };
@@ -704,6 +716,9 @@ export function Dashboard({
             )
           )}
 
+          {/* 2b. BETA TESTER INVITES */}
+          {page === "invites" && role === "owner" && !demo && <TesterInvites revision={revision} />}
+
           {/* 3. GLOBAL ACTIVITY & AUDIT */}
           {page === "activity" && (
             <div className="ops-stack">
@@ -776,7 +791,6 @@ export function Dashboard({
                   {connected && <AnnouncementForm onChange={refresh} />}
                 </div>
               )}
-              {role === "owner" && !demo && <TesterInvites revision={revision} />}
             </div>
           )}
 

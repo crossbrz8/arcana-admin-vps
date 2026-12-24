@@ -12,6 +12,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useResource, when } from "./ops-resource";
 import { AccountLedger } from "./account-ledger";
 import { ACTIVITY_LABELS } from "./activity-feed";
+import { PlayerHistory } from "./player-history";
+import { PlayableCommandForm } from "./playable-command-form";
+import type { PlayableCapabilities } from "./playable-controls";
 import type { Detail } from "./control-forms";
 import type { Role } from "@/lib/roles";
 import type { WorldEnv } from "@/lib/world-proxy";
@@ -185,6 +188,12 @@ export function GmPlayerModal({
   );
   const gmCat = gmCatRes?.data;
 
+  const capRes = useResource<PlayableCapabilities>(
+    environment !== "qa" ? `/api/admin/playable-control?op=capabilities&environment=${environment}` : null,
+    rev
+  );
+  const playableCap = capRes?.data;
+
   const tlRes = useResource<TimelineResponse>(
     `/api/admin/world?environment=${environment}&op=player-activity&ref=${encodeURIComponent(playerRef)}&offset=${tlOffset}${tlCategory ? `&category=${tlCategory}` : ""}`,
     rev
@@ -337,7 +346,7 @@ export function GmPlayerModal({
         {/* Quick Action Bar */}
         {isMod && detail && (
           <div className="gm-quickbar">
-            {isOwner && detail.saveStatus === "ready" && (
+            {isOwner && gmCat && detail.saveStatus === "ready" && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "heal_player", ...(effectiveSpirit ? { spirit: effectiveSpirit } : {}) })}>
                 <HeartPulse size={14} /> Curar / Reviver
               </Button>
@@ -345,7 +354,7 @@ export function GmPlayerModal({
             <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "kick" }, `Desconectar ${displayName} agora?`)}>
               <LogOut size={14} /> Kick
             </Button>
-            {detail.mutedUntil ? (
+            {gmCat && (detail.mutedUntil ? (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "unmute_player" })}>
                 <Undo2 size={14} /> Desmutar chat
               </Button>
@@ -361,7 +370,7 @@ export function GmPlayerModal({
               >
                 <MessageSquareOff size={14} /> Mutar chat
               </Button>
-            )}
+            ))}
             {detail.suspended ? (
               (!detail.suspension?.permanent || isOwner) && (
                 <Button size="sm" variant="default" disabled={busy} onClick={() => exec({ action: "unsuspend" }, `Remover banimento/suspensão de ${displayName}?`)}>
@@ -393,7 +402,7 @@ export function GmPlayerModal({
                 )}
               </>
             )}
-            {isOwner && (
+            {isOwner && gmCat && (
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => exec({ action: "revoke_sessions" }, "Revogar todas as sessões e derrubar conexões desta conta?")}>
                 <KeyRound size={14} /> Revogar Sessões
               </Button>
@@ -463,8 +472,64 @@ export function GmPlayerModal({
                 </div>
 
                 <div className="gm-studio-content">
-                  {!gmCat ? (
-                    <div className="empty-state">{gmCatRes?.error || "Carregando catálogo completo do jogo…"}</div>
+                  {gmSub === "currency" ? (
+                    <div className="studio-two">
+                      <div className="gm-card">
+                        <h3>RUNAR (Moeda de Jogo)</h3>
+                        <p className="live-balance">Saldo atual: <b>{(detail.balances?.runar ?? 0).toLocaleString("pt-BR")} RUNAR</b></p>
+                        <label>Quantidade<Input type="number" value={runarVal} onChange={e => setRunarVal(e.target.value)} /></label>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          <Button size="sm" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: Math.abs(Math.floor(Number(runarVal) || 0)) })}>+ Adicionar</Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: -Math.abs(Math.floor(Number(runarVal) || 0)) })}>− Retirar</Button>
+                          {gmCat && <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "set_currency", currency: "runar", amount: Math.max(0, Math.floor(Number(runarVal) || 0)) })}>Definir Exato</Button>}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-3">
+                          {[1000, 10000, 100000, 1000000, 10000000].map(v => (
+                            <Button key={v} size="sm" variant="ghost" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: v })}>
+                              +{v.toLocaleString("pt-BR")}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="gm-card">
+                        <h3>ARCANA (Moeda Premium)</h3>
+                        <p className="live-balance">Saldo atual: <b>{(detail.balances?.arcana ?? 0).toLocaleString("pt-BR")} ARCANA</b></p>
+                        <label>Quantidade<Input type="number" value={arcanaVal} onChange={e => setArcanaVal(e.target.value)} /></label>
+                        <div className="flex flex-wrap gap-2 mt-2">
+                          <Button size="sm" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: Math.abs(Math.floor(Number(arcanaVal) || 0)) })}>+ Adicionar</Button>
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: -Math.abs(Math.floor(Number(arcanaVal) || 0)) })}>− Retirar</Button>
+                          {gmCat && <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "set_currency", currency: "arcana", amount: Math.max(0, Math.floor(Number(arcanaVal) || 0)) })}>Definir Exato</Button>}
+                        </div>
+                        <div className="flex flex-wrap gap-1 mt-3">
+                          {[500, 1000, 5000, 50000, 1000000].map(v => (
+                            <Button key={v} size="sm" variant="ghost" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: v })}>
+                              +{v.toLocaleString("pt-BR")}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : !gmCat ? (
+                    <div className="lc-stack">
+                      <div className="preview-notice">
+                        <ShieldCheck size={16} />
+                        <span>
+                          <b>Modo de compatibilidade ativo:</b> o servidor de jogo ainda está rodando a versão anterior enquanto o novo backend GM (<code>fbf88ac</code>) é publicado. <b>RUNAR, ARCANA, itens do catálogo, selos, runas, denúncias e banimentos</b> funcionam normalmente abaixo!
+                        </span>
+                      </div>
+                      {playableCap ? (
+                        <PlayableCommandForm
+                          accountRef={playerRef}
+                          detail={detail}
+                          config={playableCap}
+                          revision={rev}
+                          onChange={() => { setRev(v => v + 1); onMutated(); }}
+                        />
+                      ) : (
+                        <div className="empty-state">{capRes?.error || gmCatRes?.error || "Carregando controles do servidor…"}</div>
+                      )}
+                    </div>
                   ) : gmSub === "items" ? (
                     <div className="lc-stack">
                       <div className="gm-toolbar">
@@ -538,44 +603,6 @@ export function GmPlayerModal({
                             })}
                           </TableBody>
                         </Table>
-                      </div>
-                    </div>
-                  ) : gmSub === "currency" ? (
-                    <div className="studio-two">
-                      <div className="gm-card">
-                        <h3>RUNAR (Moeda de Jogo)</h3>
-                        <p className="live-balance">Saldo atual: <b>{(detail.balances?.runar ?? 0).toLocaleString("pt-BR")} RUNAR</b></p>
-                        <label>Quantidade<Input type="number" value={runarVal} onChange={e => setRunarVal(e.target.value)} /></label>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          <Button size="sm" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: Math.abs(Math.floor(Number(runarVal) || 0)) })}>+ Adicionar</Button>
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: -Math.abs(Math.floor(Number(runarVal) || 0)) })}>− Retirar</Button>
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "set_currency", currency: "runar", amount: Math.max(0, Math.floor(Number(runarVal) || 0)) })}>Definir Exato</Button>
-                        </div>
-                        <div className="flex flex-wrap gap-1 mt-3">
-                          {[1000, 10000, 100000, 1000000, 10000000].map(v => (
-                            <Button key={v} size="sm" variant="ghost" disabled={busy} onClick={() => exec({ action: "adjust_runar", amount: v })}>
-                              +{v.toLocaleString("pt-BR")}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="gm-card">
-                        <h3>ARCANA (Moeda Premium)</h3>
-                        <p className="live-balance">Saldo atual: <b>{(detail.balances?.arcana ?? 0).toLocaleString("pt-BR")} ARCANA</b></p>
-                        <label>Quantidade<Input type="number" value={arcanaVal} onChange={e => setArcanaVal(e.target.value)} /></label>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          <Button size="sm" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: Math.abs(Math.floor(Number(arcanaVal) || 0)) })}>+ Adicionar</Button>
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: -Math.abs(Math.floor(Number(arcanaVal) || 0)) })}>− Retirar</Button>
-                          <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "set_currency", currency: "arcana", amount: Math.max(0, Math.floor(Number(arcanaVal) || 0)) })}>Definir Exato</Button>
-                        </div>
-                        <div className="flex flex-wrap gap-1 mt-3">
-                          {[500, 1000, 5000, 50000, 1000000].map(v => (
-                            <Button key={v} size="sm" variant="ghost" disabled={busy} onClick={() => exec({ action: "adjust_arcana", amount: v })}>
-                              +{v.toLocaleString("pt-BR")}
-                            </Button>
-                          ))}
-                        </div>
                       </div>
                     </div>
                   ) : gmSub === "mounts" ? (
@@ -993,7 +1020,9 @@ export function GmPlayerModal({
                 <Badge variant="outline">{timeline?.total ?? 0} registros · retenção {timeline?.retentionDays ?? 30}d</Badge>
               </div>
               {!timeline ? (
-                <div className="empty-state">{tlRes?.error || "Carregando linha do tempo do jogador…"}</div>
+                <div className="lc-stack">
+                  <PlayerHistory account={playerRef} revision={rev} playable={environment !== "qa"} environment={environment === "production" ? "production" : "staging"} />
+                </div>
               ) : timeline.entries.length ? (
                 <div className="ops-log-list">
                   {timeline.entries.map(e => (
