@@ -1,5 +1,5 @@
 import "server-only";
-import { setting } from "./runtime";
+import { setting } from "@/lib/runtime";
 
 export type CloudflareRange = "6h" | "24h" | "7d";
 

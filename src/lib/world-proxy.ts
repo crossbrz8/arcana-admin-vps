@@ -1,6 +1,6 @@
 import "server-only";
 import { adminFetch, adminBackendConfigured } from "./admin-api";
-import { controlBinding, setting } from "./runtime";
+import { controlBinding, setting } from "@/lib/runtime";
 import type { Role } from "./roles";
 
 export type WorldEnv = "staging" | "production" | "qa";
