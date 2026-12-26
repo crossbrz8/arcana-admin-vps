@@ -1,0 +1,53 @@
+# Isolated Next.js Admin Dashboard (Arcana Control) for shared VPS with Caddy.
+# Joins `deploy_default` to call `http://arcana-colyseus:2567` privately over Docker DNS
+# and `sales_frente` so the existing Caddy proxy routes HTTPS to `arcana-admin:3216`.
+name: arcana-admin
+
+services:
+  admin:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: arcana-admin
+    restart: unless-stopped
+    init: true
+    cpus: 0.5
+    mem_limit: 512m
+    memswap_limit: 768m
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: 3216
+      ADMIN_DB_PATH: /data/admin-auth.sqlite
+      ARCANA_VPS_GAME_URL: http://arcana-colyseus:2567
+      ARCANA_ADMIN_API_URL: http://arcana-colyseus:2567/internal/admin/overview
+    volumes:
+      - arcana_admin_data:/data
+    ports:
+      - "127.0.0.1:3216:3216"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3216/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - deploy_default
+      - sales_frente
+
+volumes:
+  arcana_admin_data:
+    name: deploy_arcana_admin_data
+
+networks:
+  deploy_default:
+    external: true
+  sales_frente:
+    external: true

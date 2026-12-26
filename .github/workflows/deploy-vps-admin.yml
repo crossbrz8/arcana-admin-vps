@@ -1,0 +1,76 @@
+name: Deploy Admin Dashboard VPS (Auto-Deploy)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arcana-vps-admin-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify production build & TypeScript
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Package release
+        run: |
+          tar -czf /tmp/arcana-admin-release.tar.gz \
+            --exclude=.git \
+            --exclude=node_modules \
+            --exclude=.next \
+            --exclude=.cloudflare \
+            --exclude=.vinext \
+            --exclude=dist \
+            --exclude='*.sqlite' \
+            --exclude='*.sqlite-*' \
+            .
+
+      - name: Deploy to VPS
+        if: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST != '' }}
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER || 'salesadmin' }}
+          ADMIN_HEALTH_URL: ${{ vars.ADMIN_HEALTH_URL || 'https://admin.151-242-142-31.sslip.io/login' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          scp -i ~/.ssh/deploy_key /tmp/arcana-admin-release.tar.gz "${VPS_USER}@${VPS_HOST}:/tmp/arcana-admin-release.tar.gz"
+          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "bash /opt/project-arcana/admin/deploy/update.sh /tmp/arcana-admin-release.tar.gz"
+
+          echo "Verifying live HTTPS dashboard..."
+          for i in $(seq 1 10); do
+            if curl -fsS --max-time 8 "$ADMIN_HEALTH_URL" >/dev/null; then
+              echo "LIVE OK: $ADMIN_HEALTH_URL"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ERROR: Live healthcheck failed for $ADMIN_HEALTH_URL" >&2
+          exit 1
