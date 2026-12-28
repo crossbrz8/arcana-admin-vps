@@ -45,6 +45,7 @@ services:
 volumes:
   arcana_admin_data:
     name: deploy_arcana_admin_data
+    external: true
 
 networks:
   deploy_default:

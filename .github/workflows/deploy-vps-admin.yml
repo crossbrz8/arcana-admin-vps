@@ -64,7 +64,7 @@ jobs:
           ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
           scp -i ~/.ssh/deploy_key /tmp/arcana-admin-release.tar.gz "${VPS_USER}@${VPS_HOST}:/tmp/arcana-admin-release.tar.gz"
-          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "bash /opt/project-arcana/admin/deploy/update.sh /tmp/arcana-admin-release.tar.gz"
+          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "tar -xzf /tmp/arcana-admin-release.tar.gz -C /opt/project-arcana/admin ./deploy/update.sh && bash /opt/project-arcana/admin/deploy/update.sh /tmp/arcana-admin-release.tar.gz"
 
           echo "Verifying live HTTPS dashboard..."
           for i in $(seq 1 10); do

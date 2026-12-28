@@ -29,6 +29,13 @@ fi
 # Build new image first while live dashboard stays online
 docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" build admin
 
+# If an older container named arcana-admin was created under another compose project (e.g. "deploy"),
+# remove it right before recreation so compose can take ownership cleanly.
+OLD_PROJECT="$(docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' arcana-admin 2>/dev/null || true)"
+if [ -n "${OLD_PROJECT}" ] && [ "${OLD_PROJECT}" != "arcana-admin" ]; then
+  docker rm -f arcana-admin >/dev/null 2>&1 || true
+fi
+
 # Swap container cleanly without touching Colyseus or /srv/sales
 docker compose -f "${COMPOSE_FILE}" --env-file "${ENV_FILE}" up -d --no-deps admin
 
