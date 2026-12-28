@@ -51,6 +51,8 @@ type SanctionsData = {
 
 const actionNames: Record<string, string> = {
   ban_permanent: "Banimento permanente",
+  make_gm: "Conta virou GM",
+  remove_gm: "Conta deixou de ser GM",
   suspend: "Suspensão temporária",
   unsuspend: "Desbloqueio / Unban",
   kick: "Desconectado (Kick)",

@@ -325,6 +325,7 @@ export function GmPlayerModal({
                     {detail.suspension?.permanent ? "BANIDO PERMANENTE" : "SUSPENSO"}
                   </Badge>
                 )}
+                {detail?.gm && <Badge variant="outline" className="lc-status warning">GM</Badge>}
                 {detail?.mutedUntil && (
                   <Badge variant="outline" className="lc-status warning">SILENCIADO</Badge>
                 )}
@@ -349,6 +350,11 @@ export function GmPlayerModal({
             {isOwner && gmCat && detail.saveStatus === "ready" && (
               <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "heal_player", ...(effectiveSpirit ? { spirit: effectiveSpirit } : {}) })}>
                 <HeartPulse size={14} /> Curar / Reviver
+              </Button>
+            )}
+            {isOwner && typeof detail.gm === "boolean" && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: detail.gm ? "remove_gm" : "make_gm" }, detail.gm ? `Tirar o cargo de GM de ${displayName}?` : `Tornar ${displayName} GM? A conta recebe todos os comandos de controle do jogo.`)}>
+                {detail.gm ? "Tirar cargo de GM" : "Tornar GM"}
               </Button>
             )}
             <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "kick" }, `Desconectar ${displayName} agora?`)}>

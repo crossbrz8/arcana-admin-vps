@@ -26,6 +26,8 @@ export const worldCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ ...common, action: z.literal("suspend"), hours: z.number().int().min(1).max(168) }),
   z.strictObject({ ...common, action: z.literal("unsuspend") }),
   z.strictObject({ ...common, action: z.literal("ban_permanent") }),
+  z.strictObject({ ...common, action: z.literal("make_gm") }),
+  z.strictObject({ ...common, action: z.literal("remove_gm") }),
   // Full GM commands
   z.strictObject({ ...common, action: z.literal("grant_any_item"), item: id, amount: z.number().int().min(1).max(9999), target: z.enum(["inventory", "storage"]).optional() }),
   z.strictObject({ ...common, action: z.literal("remove_item"), item: id, amount: z.number().int().min(1).max(9999), target: z.enum(["inventory", "storage"]).optional() }),

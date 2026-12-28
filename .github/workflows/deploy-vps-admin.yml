@@ -16,6 +16,8 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      HAS_VPS_DEPLOY_SECRETS: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -49,7 +51,7 @@ jobs:
             .
 
       - name: Deploy to VPS
-        if: ${{ secrets.VPS_SSH_KEY != '' && secrets.VPS_HOST != '' }}
+        if: ${{ env.HAS_VPS_DEPLOY_SECRETS == 'true' }}
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_HOST: ${{ secrets.VPS_HOST }}
