@@ -212,8 +212,8 @@ export async function POST(req: Request) {
   }
   if (
     prod &&
-    (cmd.action === "adjust_runar" || cmd.action === "adjust_arcana") &&
-    Math.abs(cmd.amount) > OFFICIAL_MAX[cmd.action]
+    cmd.action === "adjust_runar" &&
+    Math.abs(cmd.amount) > OFFICIAL_MAX.adjust_runar
   ) {
     return reply({ error: "Valor acima do limite do servidor oficial." }, 400);
   }

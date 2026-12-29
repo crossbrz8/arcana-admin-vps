@@ -8,7 +8,7 @@ const validCategories = z.enum(["harassment", "cheating", "spam", "inappropriate
 const ref = z.string().min(58).max(2048).regex(/^[a-f0-9]+$/).refine(v => v.length % 2 === 0);
 const common = { requestId: z.uuid(), reason: z.string().trim().min(6).max(200), ref };
 export const WALLET_MAX = 999999999;
-export const OFFICIAL_MAX = { adjust_runar: 100000, adjust_arcana: 1000 } as const;
+export const OFFICIAL_MAX = { adjust_runar: 100000 } as const;
 
 export const worldCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ requestId: z.uuid(), reason: z.string().trim().min(6).max(200), action: z.literal("announce"), message: z.string().trim().min(1).max(160) }),

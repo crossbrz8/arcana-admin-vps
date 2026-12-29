@@ -43,7 +43,7 @@ export function PlayableCommandForm({detail,config,revision,onChange,accountRef}
  const records=reports?.offset===offset&&reports.available!==false?reports.entries.filter(e=>typeof e.id==="string"&&Object.hasOwn(states,e.status)):[];
  const report=pick(reportRaw,records.map(e=>opt(e.id))),record=records.find(e=>e.id===report);
  const statuses=(Object.entries(states) as [ReportState,string][]).filter(([k])=>k!==record?.status&&(!record||!(["resolved","dismissed"] as string[]).includes(record.status)||k==="reviewing")).map(([k,v])=>opt(k,v)),status=pick(statusRaw,statuses) as ReportState;
- const qty=Number(amount),time=Number(hours),usesAmount=["grant_item","grant_seal","adjust_runar","adjust_arcana"].includes(a),max=a==="grant_item"?100:a==="grant_seal"?10:!prod?999999999:a==="adjust_arcana"?1000:100000,min=a==="grant_item"||a==="grant_seal"?1:-max;
+ const qty=Number(amount),time=Number(hours),usesAmount=["grant_item","grant_seal","adjust_runar","adjust_arcana"].includes(a),max=a==="grant_item"?100:a==="grant_seal"?10:(!prod||a==="adjust_arcana")?999999999:100000,min=a==="grant_item"||a==="grant_seal"?1:-max;
  const itemAction=a==="grant_item"||a==="grant_seal"||gearAction;
  let draft:Payload={action:a,ref,reason:reason.trim()};const summary:string[]=[];
  if(usesAmount){draft={...draft,amount:qty};summary.push(a==="adjust_arcana"||a==="adjust_runar"?(qty>0?"+":"")+qty+" "+(a==="adjust_arcana"?"ARCANA":"RUNAR"):"Quantidade: "+qty);}

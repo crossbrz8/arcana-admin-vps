@@ -13,7 +13,7 @@ const ref=z.string().min(58).max(2048).regex(/^[a-f0-9]+$/).refine(v=>v.length%2
 const offset=z.coerce.number().int().min(0).max(1000000);
 const common={requestId:z.uuid(),reason:z.string().trim().min(6).max(200),ref};
 // The test server accepts anything a wallet can hold; the official one keeps its per-command ceiling.
-const WALLET_MAX=999999999,officialMax={adjust_runar:100000,adjust_arcana:1000} as const;
+const WALLET_MAX=999999999,officialMax={adjust_runar:100000} as const;
 const commands=z.discriminatedUnion("action",[
  z.strictObject({...common,action:z.literal("grant_item"),item:z.string().min(1).max(80),amount:z.number().int().min(1).max(100)}),
  z.strictObject({...common,action:z.literal("adjust_runar"),amount:z.number().int().min(-WALLET_MAX).max(WALLET_MAX).refine(v=>v!==0)}),
@@ -64,7 +64,7 @@ async function execute(req:Request){
   const ownerOnly=["ban_permanent","grant_item","adjust_runar","adjust_arcana","grant_seal","socket_seal","unsocket_seal","inscribe_rune","remove_rune"].includes(cmd.action);
   if(ownerOnly?admin.role!=="owner":!can(admin.role,"moderate"))return reply({error:"Sem permissão."},403);
   if(prod&&(req.headers.get("X-Arcana-Confirm-Environment")!=="production"||req.headers.get("X-Arcana-Confirm-Target")!==cmd.ref))return reply({error:"Confirme o jogador e o servidor oficial."},400);
-  if(prod&&(cmd.action==="adjust_runar"||cmd.action==="adjust_arcana")&&Math.abs(cmd.amount)>officialMax[cmd.action])return reply({error:"Valor acima do limite do servidor oficial."},400);
+  if(prod&&cmd.action==="adjust_runar"&&Math.abs(cmd.amount)>officialMax.adjust_runar)return reply({error:"Valor acima do limite do servidor oficial."},400);
   path="/command";body=JSON.stringify(cmd);
  }else{
   const valid=op==="players"?["op","q","status","offset"]:op==="player"?["op","ref"]:op==="history"?["op","ref","kind","offset"]:op==="audit"?["op","offset"]:op==="capabilities"?["op"]:null;
