@@ -1,4 +1,5 @@
 "use client";
+import { FounderControl, founderLabel } from "./founders-center";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity, Ban, Backpack, Coins, Compass, Crown, Flame, Gift, HeartPulse,
@@ -325,6 +326,8 @@ export function GmPlayerModal({
                     {detail.suspension?.permanent ? "BANIDO PERMANENTE" : "SUSPENSO"}
                   </Badge>
                 )}
+                {detail?.founder && <Badge variant="outline" className="lc-status">{founderLabel(detail.founder)}</Badge>}
+                {detail?.streamer && <Badge variant="outline" className="lc-status">STREAMER</Badge>}
                 {detail?.gm && <Badge variant="outline" className="lc-status warning">GM</Badge>}
                 {detail?.mutedUntil && (
                   <Badge variant="outline" className="lc-status warning">SILENCIADO</Badge>
@@ -356,6 +359,14 @@ export function GmPlayerModal({
               <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: detail.gm ? "remove_gm" : "make_gm" }, detail.gm ? `Tirar o cargo de GM de ${displayName}?` : `Tornar ${displayName} GM? A conta recebe todos os comandos de controle do jogo.`)}>
                 {detail.gm ? "Tirar cargo de GM" : "Tornar GM"}
               </Button>
+            )}
+            {isOwner && typeof detail.streamer === "boolean" && (
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: detail.streamer ? "remove_streamer" : "make_streamer" }, detail.streamer ? `Tirar o selo de streamer de ${displayName}?` : `Dar o selo de streamer verificado a ${displayName}?`)}>
+                {detail.streamer ? "Tirar selo de streamer" : "Verificar streamer"}
+              </Button>
+            )}
+            {isOwner && detail.founder !== undefined && (
+              <FounderControl key={`${detail.founder?.tier}-${detail.founder?.kind}`} founder={detail.founder} busy={busy} name={displayName} onSend={exec} />
             )}
             <Button size="sm" variant="outline" disabled={busy} onClick={() => exec({ action: "kick" }, `Desconectar ${displayName} agora?`)}>
               <LogOut size={14} /> Kick

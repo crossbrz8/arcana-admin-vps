@@ -4,8 +4,8 @@ import { useRouter } from "next/navigation";
 import { createAuthClient } from "better-auth/react";
 import {
   Activity, Ban, Bell, BookOpen, ChevronRight, CircleHelp,
-  Cloud, Coins, Globe2, LayoutDashboard, LogOut, MailPlus, Menu, RefreshCw, Search,
-  ShieldAlert, ShieldCheck, Sparkles, TriangleAlert, Users, Wrench, X, type LucideIcon,
+  Cloud, Coins, Crown, Globe2, LayoutDashboard, LogOut, MailPlus, Menu, RefreshCw, Search,
+  ShieldAlert, ShieldCheck, ShoppingBag, Sparkles, TriangleAlert, Users, Wrench, X, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +27,8 @@ import { LiveOps } from "./live-ops";
 import { AnnouncementForm } from "./control-forms";
 import { CloudflarePanel } from "./cloudflare-panel";
 import { SanctionsCenter } from "./sanctions-center";
+import { FoundersCenter } from "./founders-center";
+import { ShopOrders } from "./shop-orders";
 import { AccountsHealth } from "./accounts-health";
 import { ActivityFeed } from "./activity-feed";
 import { GmPlayerModal } from "./gm-player-modal";
@@ -47,6 +49,8 @@ const nav: { title: string; items: { id: string; name: string; icon: LucideIcon 
       { id: "invites", name: "Convites de teste", icon: MailPlus },
       { id: "activity", name: "Atividade global", icon: Activity },
       { id: "moderation", name: "Banimentos & Denúncias", icon: Ban },
+      { id: "founders", name: "Pacote Fundador", icon: Crown },
+      { id: "orders", name: "Pedidos da loja", icon: ShoppingBag },
       { id: "accounts", name: "Contas & Recuperação", icon: Wrench },
     ],
   },
@@ -70,6 +74,7 @@ function visible(page: string, role: Role | null, demo: boolean) {
   if (page === "invites") return role === "owner" && !demo;
   if (demo) return true;
   if (["players", "activity", "accounts"].includes(page)) return can(role, "players");
+  if (page === "founders" || page === "orders") return role === "owner";
   if (page === "moderation") return can(role, "reports") || can(role, "players");
   if (page === "economy") return can(role, "analytics") || can(role, "economy");
   if (page === "cloudflare") return can(role, "analytics") || can(role, "ops");
@@ -465,6 +470,8 @@ export function Dashboard({
     players: "Busque qualquer jogador e abra o Estúdio GM para dar itens, montarias, visuais, moedas, nível, classe e ver tudo que ele fez.",
     invites: "Convide jogadores para o servidor de teste (Homologação), envie por e-mail ou copie o convite e revogue acessos.",
     activity: "Feed em tempo real de tudo que os jogadores e administradores fazem no servidor.",
+    orders: "Confirme os Pix da LOJA ARCANA, desfaça um pacote reembolsado e abra ou feche a venda.",
+    founders: "Quem comprou, quem está testando no beta, valor vendido e a abertura oficial.",
     moderation: "Quem foi banido, suspenso ou silenciado, histórico de sanções e fila de denúncias.",
     accounts: "Quem perdeu a conta, saves corrompidos, divergências de carteira, falhas de login e restauração de backups.",
     economy: "Fluxo global de RUNAR e ARCANA, reconciliação de ledger e catálogo completo do jogo.",
@@ -738,6 +745,14 @@ export function Dashboard({
               />
               <ReportDesk connected={connected} mutate={can(role, "moderate")} revision={revision} />
             </div>
+          )}
+
+          {page === "orders" && (
+            <ShopOrders environment={worldEnv} revision={revision} onOpenPlayer={(ref, ak, nm) => openModal(ref, ak, nm)} />
+          )}
+
+          {page === "founders" && (
+            <FoundersCenter environment={worldEnv} revision={revision} onOpenPlayer={(ref, ak, nm) => openModal(ref, ak, nm)} />
           )}
 
           {/* 5. ACCOUNTS & RECOVERY */}

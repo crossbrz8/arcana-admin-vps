@@ -34,6 +34,10 @@ export async function GET(req: Request) {
       if (admin.role !== "owner") return reply({ error: "Somente responsável." }, 403);
       path = "/internal/admin/gm-catalog";
       break;
+    case "founders":
+      if (admin.role !== "owner") return reply({ error: "Somente responsável." }, 403);
+      path = "/internal/admin/founders";
+      break;
     case "overview": {
       if (!can(admin.role, "overview")) return reply({ error: "Sem permissão." }, 403);
       const off = offsetSchema.safeParse(u.searchParams.get("offset") ?? "0");
@@ -218,13 +222,15 @@ export async function POST(req: Request) {
     return reply({ error: "Valor acima do limite do servidor oficial." }, 400);
   }
 
+  // The opening of the world has no player: its `ref` is only what the confirmation above compares.
+  const sent = cmd.action === "open_founders" ? { requestId: cmd.requestId, reason: cmd.reason, action: cmd.action, epoch: cmd.epoch } : cmd;
   const forwarded = await forwardToWorld({
     environment,
     path: "/internal/admin/command",
     method: "POST",
     actor: admin.email,
     role: admin.role,
-    body: JSON.stringify(cmd),
+    body: JSON.stringify(sent),
   });
   if (!forwarded.ok) return reply({ error: forwarded.error }, forwarded.status);
 
